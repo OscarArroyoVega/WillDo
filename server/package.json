@@ -1,16 +1,17 @@
 {
-  "name": "jobbook-server",
-  "version": "1.0.0",
-  "description": "Jobbook backend: Express + Supabase. Built by Sprint Zero at MVP level.",
+  "name": "willdo-server",
+  "version": "0.2.0",
+  "description": "WillDo project workspace API",
   "main": "index.js",
   "private": true,
   "scripts": {
     "start": "node index.js",
     "migrate": "node migrate.js",
-    "seed": "node seed.js"
+    "seed": "node seed.js",
+    "test": "node --test tests/workspace.test.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0",
+    "@aws-sdk/client-s3": "^3.1184.0",
     "@supabase/supabase-js": "^2.120.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

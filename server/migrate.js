@@ -1,4 +1,4 @@
-// Creates the database tables by running migrations/001_init.sql.
+// Applies versioned migrations to new and existing WillDo installations.
 // Uses a direct Postgres connection (DATABASE_URL), because tables cannot be
 // created through the Supabase JS client.
 //
@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
 
-const SQL_FILE = path.join(__dirname, "migrations", "001_init.sql");
+const directory = path.join(__dirname, "migrations");
 
 async function migrate() {
   if (!process.env.DATABASE_URL) {
@@ -18,7 +18,7 @@ async function migrate() {
         "Find it in the Supabase Dashboard → Settings → Database → Connection string → URI",
         "(Session mode, port 5432). It looks like:",
         "postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres",
-      ].join("\n")
+      ].join("\n"),
     );
     process.exit(1);
   }
@@ -41,15 +41,34 @@ async function migrate() {
           "Find it in the Supabase Dashboard → Settings → Database → Connection string → URI",
           "(Session mode, port 5432). It looks like:",
           "postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres",
-        ].join("\n")
+        ].join("\n"),
       );
     }
     throw err;
   }
 
   try {
-    await client.query(fs.readFileSync(SQL_FILE, "utf8"));
-    console.log("Migration complete: jobs, sources, and messages tables are ready.");
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext('willdo.migrations'))");
+    await client.query(
+      "create table if not exists willdo_schema_migrations (name text primary key)",
+    );
+    for (const name of fs
+      .readdirSync(directory)
+      .filter((name) => name.endsWith(".sql"))
+      .sort()) {
+      const applied = await client.query("select 1 from willdo_schema_migrations where name=$1", [
+        name,
+      ]);
+      if (applied.rowCount) continue;
+      await client.query(fs.readFileSync(path.join(directory, name), "utf8"));
+      await client.query("insert into willdo_schema_migrations(name) values($1)", [name]);
+    }
+    await client.query("commit");
+    console.log("Migration complete: project workspace is ready.");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
   } finally {
     await client.end();
   }

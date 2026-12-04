@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../api/client.js';
 import JobHeader from '../components/JobHeader.jsx';
-import StylePicker from '../components/StylePicker.jsx';
+import EvidenceDialog from '../components/EvidenceDialog.jsx';
 import SourcesPanel from '../components/SourcesPanel.jsx';
 import ChatPanel from '../components/ChatPanel.jsx';
 import OutputPanel from '../components/OutputPanel.jsx';
-import { downloadFile } from '../components/download.js';
 import { ErrorMessage } from '../components/ui.jsx';
 
 // /app/jobs/:id — the job workspace.
@@ -35,20 +34,26 @@ function Workspace({ jobId }) {
   const [pendingQuestion, setPendingQuestion] = useState('');
   const [chatError, setChatError] = useState('');
 
-  const [savingStyle, setSavingStyle] = useState(false);
-  const [styleError, setStyleError] = useState('');
-  // The style save in flight, if any. A question waits for it, so the answer
-  // is always written in the style the user sees selected.
-  const styleSave = useRef(Promise.resolve());
-
-  const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
+  const [catalog, setCatalog] = useState([]);
+  const [types, setTypes] = useState([]);
+  const [outputs, setOutputs] = useState([]);
+  const [reference, setReference] = useState(null);
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.getJob(jobId), api.listSources(jobId), api.listMessages(jobId)])
-      .then(([loadedJob, loadedSources, loadedMessages]) => {
+    Promise.all([
+      api.getJob(jobId),
+      api.listSources(jobId),
+      api.listMessages(jobId),
+      api.listConnections(jobId),
+      api.listTypes(jobId),
+      api.listOutputs(jobId),
+    ])
+      .then(([loadedJob, loadedSources, loadedMessages, connections, formats, documents]) => {
         if (!active) return;
+        setCatalog(connections);
+        setTypes(formats);
+        setOutputs(documents);
         setJob(loadedJob);
         setSources(loadedSources);
         setMessages(loadedMessages);
@@ -66,21 +71,20 @@ function Workspace({ jobId }) {
       <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-10">
         <ErrorMessage message={loadError} testId="job-load-error" />
         <Link to="/app/jobs" className="text-sm font-medium text-indigo-600 hover:underline">
-          Back to jobs
+          Back to projects
         </Link>
       </div>
     );
   }
 
   if (!job) {
-    return <p className="px-4 py-10 text-center text-sm text-neutral-500">Loading job…</p>;
+    return <p className="px-4 py-10 text-center text-sm text-neutral-500">Loading project…</p>;
   }
 
   // The output box shows the answer picked in the chat, or else the latest one.
   const answers = messages.filter((message) => message.role === 'assistant');
   const latestAnswer = answers.length > 0 ? answers[answers.length - 1] : null;
   const shownAnswer = answers.find((message) => message.id === selectedId) || latestAnswer;
-  const showingLatest = !shownAnswer || shownAnswer.id === latestAnswer.id;
 
   async function handleRename(title) {
     const updated = await api.updateJob(jobId, { title });
@@ -93,21 +97,10 @@ function Workspace({ jobId }) {
     navigate('/app/jobs', { replace: true });
   }
 
-  function handleStyleChange(outputStyle) {
-    if (outputStyle === job.output_style) return;
-    const previous = job.output_style;
-    setStyleError('');
-    setSavingStyle(true);
-    setJob((current) => ({ ...current, output_style: outputStyle })); // show it at once
-
-    styleSave.current = api
-      .updateJob(jobId, { output_style: outputStyle })
-      .then((updated) => setJob(updated))
-      .catch((err) => {
-        setJob((current) => ({ ...current, output_style: previous }));
-        setStyleError(err.message);
-      })
-      .finally(() => setSavingStyle(false));
+  async function handleConnect(body) {
+    const source = await api.connect(jobId, body);
+    setSources((current) => [...current.filter((item) => item.id !== source.id), source]);
+    setOpenForm(null);
   }
 
   async function handleAddSource(source) {
@@ -128,7 +121,6 @@ function Workspace({ jobId }) {
     setSending(true);
     setPendingQuestion(question);
     try {
-      await styleSave.current;
       // This call can take up to two minutes. There is no timeout on it.
       const result = await api.sendMessage(jobId, question);
       setMessages((current) => [...current, result.user_message, result.assistant_message]);
@@ -143,24 +135,24 @@ function Workspace({ jobId }) {
     }
   }
 
-  async function handleExport() {
-    setExportError('');
-    setExporting(true);
-    try {
-      // message_id is only sent when an earlier answer is shown.
-      const file = await api.exportJob(jobId, showingLatest ? undefined : shownAnswer.id);
-      downloadFile(file);
-    } catch (err) {
-      setExportError(err.message);
+  async function openReference(ref) {
+    if (ref.excerpt) {
+      setReference(ref);
+      return;
     }
-    setExporting(false);
+    try {
+      const source = await api.getSource(jobId, ref.source_id);
+      setReference({ ...ref, excerpt: source.content });
+    } catch {
+      setReference(ref);
+    }
   }
 
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col gap-4 px-4 py-4">
       <div className="shrink-0 space-y-3">
         <Link to="/app/jobs" className="text-sm text-neutral-500 hover:text-[#0a0a0a]">
-          ← All jobs
+          ← All projects
         </Link>
         <JobHeader
           job={job}
@@ -169,12 +161,13 @@ function Workspace({ jobId }) {
           onRename={handleRename}
           onDelete={handleDelete}
         />
-        <StylePicker value={job.output_style} onChange={handleStyleChange} disabled={savingStyle} />
-        <ErrorMessage message={styleError} testId="style-error" />
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[300px_minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-1">
+      <div className="workspace-grid">
         <SourcesPanel
+          catalog={catalog}
+          project={job.title}
+          onConnect={handleConnect}
           sources={sources}
           formOpen={openForm === 'source'}
           onOpenForm={() => setOpenForm('source')}
@@ -189,16 +182,21 @@ function Workspace({ jobId }) {
           pendingQuestion={pendingQuestion}
           error={chatError}
           shownId={shownAnswer ? shownAnswer.id : null}
+          onReference={openReference}
           onSend={handleSend}
           onSelect={(message) => setSelectedId(message.id)}
         />
         <OutputPanel
+          api={api}
+          projectId={jobId}
           message={shownAnswer}
-          isLatest={showingLatest}
-          exporting={exporting}
-          error={exportError}
-          onExport={handleExport}
+          types={types}
+          setTypes={setTypes}
+          outputs={outputs}
+          setOutputs={setOutputs}
+          onReference={openReference}
         />
+        <EvidenceDialog reference={reference} onClose={() => setReference(null)} />
       </div>
     </div>
   );

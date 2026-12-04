@@ -9,13 +9,9 @@ require("./env").loadEnv([
   "DATABASE_URL",
 ]);
 
-// Seeded answers always come from the built-in engine, so the seed gives the
-// same result every time and never calls the Claude API.
-delete process.env.ANTHROPIC_API_KEY;
-
 const { migrate } = require("./migrate");
 const { getAdminClient } = require("./supabase");
-const { answerQuestion } = require("./lib/answerEngine");
+const { retrieve } = require("./lib/answerEngine");
 const seedData = require("./seedData");
 
 const DEMO_EMAIL = "demo@jobbook-demo.com";
@@ -99,12 +95,8 @@ async function seedJob(supabase, userId, jobData, now) {
 
   // One saved question and answer, asked "yesterday".
   const askedAt = now - DAY;
-  const answer = await answerQuestion({
-    question: jobData.question,
-    sources,
-    outputStyle: jobData.output_style,
-    history: [],
-  });
+  const [ref] = retrieve(sources,jobData.question);
+  const answer = {content:ref.excerpt + " [1]",engine:"seed",citations:[ref]};
 
   unwrap(
     await supabase.from("messages").insert([

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ErrorMessage, inputClass, primaryButtonClass, secondaryButtonClass } from './ui.jsx';
 
-// The "New job" form. `onSave(title)` creates the job and may throw an API error.
+// The "New project" form. `onSave(title)` creates the job and may throw an API error.
 export default function NewJobForm({ onSave, onCancel }) {
   const [title, setTitle] = useState('');
   const [saving, setSaving] = useState(false);
@@ -26,7 +26,7 @@ export default function NewJobForm({ onSave, onCancel }) {
       className="rounded-xl border border-neutral-200 bg-white p-5"
     >
       <label className="block text-sm font-medium">
-        Job name
+        Project name
         <input
           type="text"
           name="title"

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Markdown from './Markdown.jsx';
 import { ErrorMessage, inputClass, primaryButtonClass } from './ui.jsx';
-import { styleLabel } from './outputStyles.js';
 
 // Middle panel: the running conversation and the question box.
 // `onSend(question)` returns true when the answer arrived, false on an error.
@@ -14,6 +13,7 @@ export default function ChatPanel({
   shownId,
   onSend,
   onSelect,
+  onReference,
 }) {
   const [text, setText] = useState('');
   const listRef = useRef(null);
@@ -48,9 +48,10 @@ export default function ChatPanel({
         ref={listRef}
         className="max-h-[60vh] min-h-40 flex-1 space-y-3 overflow-y-auto p-4 lg:max-h-none lg:min-h-0"
       >
+        {isEmpty && <div className="chat-welcome"><div className="seed-mark" aria-hidden="true">◒</div><h3>Ask your sources.</h3></div>}
         {isEmpty && hasSources && (
           <p className="text-sm text-neutral-500">
-            Ask a question about your sources. Answers come only from the material in this job.
+            Ask a question about your sources. Answers come only from the material in this project.
           </p>
         )}
 
@@ -80,14 +81,14 @@ export default function ChatPanel({
                   : 'border-neutral-200 bg-neutral-50 hover:border-indigo-300')
               }
             >
-              <Markdown text={message.content} compact />
+              <Markdown text={message.content} citations={message.citations} onReference={onReference} compact />
               <div className="mt-2 flex items-center justify-between gap-3 text-xs text-neutral-500">
-                <span>{styleLabel(message.output_style)}</span>
+                <span>WillDo</span>
                 {message.id === shownId ? (
-                  <span className="font-medium text-indigo-600">Shown in output</span>
+                  <span className="font-medium text-indigo-600">Selected for outputs</span>
                 ) : (
                   <button type="button" className="font-medium text-indigo-600 hover:underline">
-                    Show in output
+                    Use for outputs
                   </button>
                 )}
               </div>

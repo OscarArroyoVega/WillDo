@@ -28,7 +28,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthCard title="Log in" subtitle="Welcome back. Your jobs are waiting.">
+    <AuthCard title="Log in" subtitle="Welcome back. Your projects are waiting.">
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <label className="block text-sm font-medium">
           Email

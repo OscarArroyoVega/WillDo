@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import AddSourceForm from './AddSourceForm.jsx';
+import ConnectionForm from './ConnectionForm.jsx';
 import { ErrorMessage, countLabel, primaryButtonClass } from './ui.jsx';
 
 // Left panel: the job's sources, oldest first, plus the Add source form.
-// The list number matches the [n] markers used in answers.
-export default function SourcesPanel({ sources, formOpen, onOpenForm, onCloseForm, onAdd, onRemove }) {
+export default function SourcesPanel({ catalog, project, onConnect, sources, formOpen, onOpenForm, onCloseForm, onAdd, onRemove }) {
   const [removingId, setRemovingId] = useState(null);
   const [error, setError] = useState('');
 
@@ -39,19 +38,19 @@ export default function SourcesPanel({ sources, formOpen, onOpenForm, onCloseFor
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        {formOpen && <AddSourceForm onSave={onAdd} onCancel={onCloseForm} />}
+        {formOpen && <ConnectionForm catalog={catalog} project={project} onConnect={onConnect} onSave={onAdd} onCancel={onCloseForm} />}
 
         <ErrorMessage message={error} />
 
         {sources.length === 0 && !formOpen && (
           <p className="px-1 py-2 text-sm text-neutral-500">
-            No sources yet. Add one to give the assistant something to answer from.
+            Add documents or connect a database to start working with this project.
           </p>
         )}
 
         {sources.length > 0 && (
           <ol className="space-y-2">
-            {sources.map((source, index) => (
+            {sources.map((source) => (
               <li
                 key={source.id}
                 data-testid="source-item"
@@ -60,7 +59,7 @@ export default function SourcesPanel({ sources, formOpen, onOpenForm, onCloseFor
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="break-words text-sm font-medium">
-                      <span className="mr-1 text-neutral-400">[{index + 1}]</span>
+                      <small className="source-kind">{source.kind}</small>
                       <span data-testid="source-title">{source.title}</span>
                     </div>
                     <div data-testid="source-size" className="mt-0.5 text-xs text-neutral-500">

@@ -1,101 +1,155 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Markdown from './Markdown.jsx';
-import { copyText } from './download.js';
-import { ErrorMessage, primaryButtonClass, secondaryButtonClass } from './ui.jsx';
-import { styleLabel } from './outputStyles.js';
+import Creator from './Creator.jsx';
+import { copyText, downloadFile } from './download.js';
+import { ErrorMessage, secondaryButtonClass } from './ui.jsx';
 
-// Right panel: the output box. Shows one answer in full, with the style it
-// was written in and the sources it used. `message` is null until the job
-// has an answer.
-export default function OutputPanel({ message, isLatest, exporting, error, onExport }) {
+const marks = { executive: '◒', presentation: '▤', summary: '≋', email: '✉' };
+export default function OutputPanel({
+  api,
+  projectId,
+  message,
+  types,
+  setTypes,
+  outputs,
+  setOutputs,
+  onReference,
+}) {
+  const [creator, setCreator] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [active, setActive] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState('');
-
-  // "Copied" goes back to "Copy" after two seconds.
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  async function handleCopy() {
-    setCopyError('');
-    const ok = await copyText(message.content);
-    if (ok) setCopied(true);
-    else setCopyError('Could not copy. Select the text and copy it by hand.');
+  const output = outputs.find((item) => item.id === active);
+  async function generate(type) {
+    setBusy(type.id);
+    setError('');
+    setCopied(false);
+    try {
+      const result = await api.generate(projectId, type.id, message.id);
+      setOutputs((list) => [result, ...list]);
+      setActive(result.id);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy('');
+    }
+  }
+  async function download() {
+    setError('');
+    try {
+      if (output.title === 'Presentation') {
+        const { downloadPresentation } = await import('./presentation.js');
+        await downloadPresentation(output);
+      } else {
+        downloadFile({
+          filename: output.title.replace(/[^\p{L}\p{N}-]+/gu, '-') + '.md',
+          mime_type: 'text/markdown',
+          content: exportedText(),
+        });
+      }
+    } catch {
+      setError('The download failed. Try again.');
+    }
   }
 
-  const citations = message ? message.citations || [] : [];
-
+  function exportedText() {
+    return (
+      output.content +
+      '\n\n## Sources\n\n' +
+      output.citations
+        .map((ref) => `[${ref.number}] ${ref.title} · ${ref.locator}\n> ${ref.excerpt}`)
+        .join('\n\n')
+    );
+  }
   return (
-    <section
-      data-testid="output-box"
-      className="flex min-h-0 flex-col rounded-xl border border-neutral-200 bg-white"
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
-        <h2 className="text-sm font-semibold">Output</h2>
-        <div className="flex gap-2">
+    <section className="studio panel" data-testid="output-box" aria-label="Outputs">
+      <div className="panel-title">
+        <h2>Outputs</h2>
+      </div>
+      <div className="panel-scroll">
+        <div className="tile-grid">
+          {types.map((type) => (
+            <button
+              key={type.id}
+              className={'tile tile-' + (marks[type.id] ? type.id : 'custom')}
+              disabled={!message || !!busy}
+              onClick={() => generate(type)}
+            >
+              <span aria-hidden="true">{marks[type.id] || '◇'}</span>
+              <b>{type.title}</b>
+            </button>
+          ))}
           <button
-            type="button"
-            data-testid="copy-button"
-            disabled={!message}
-            onClick={handleCopy}
-            className={secondaryButtonClass}
+            className="tile tile-add"
+            aria-label="Add output type"
+            onClick={() => setCreator(true)}
           >
-            {copied ? 'Copied' : 'Copy'}
-          </button>
-          <button
-            type="button"
-            data-testid="export-button"
-            disabled={!message || exporting}
-            onClick={onExport}
-            className={primaryButtonClass}
-          >
-            Export
+            <span aria-hidden="true">+</span>
+            <b>New type</b>
           </button>
         </div>
-      </div>
-
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <ErrorMessage message={error || copyError} testId="output-error" />
-
-        {!message ? (
-          <p data-testid="output-empty" className="text-sm text-neutral-500">
-            Results will appear here after you ask a question.
-          </p>
-        ) : (
-          <>
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <span
-                data-testid="output-style-label"
-                className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
+        {creator && (
+          <Creator
+            api={api}
+            projectId={projectId}
+            onCancel={() => setCreator(false)}
+            onSaved={(type) => {
+              setTypes((list) => [...list, type]);
+              setCreator(false);
+            }}
+          />
+        )}
+        <p className="hint" role="status">
+          {busy
+            ? 'Generating output…'
+            : !message
+              ? 'Ask a question to unlock output types.'
+              : 'Choose a type to use the selected answer.'}
+        </p>
+        <ErrorMessage message={error} />
+        {outputs.length > 0 && (
+          <div className="saved">
+            <h3>Saved outputs</h3>
+            {outputs.map((item) => (
+              <button
+                className="saved-row"
+                key={item.id}
+                aria-expanded={item.id === active}
+                onClick={() => {
+                  setActive(item.id === active ? null : item.id);
+                  setCopied(false);
+                }}
               >
-                {styleLabel(message.output_style)}
-              </span>
-              {!isLatest && <span className="text-xs text-neutral-500">Earlier answer</span>}
+                {item.title}
+                <small>{new Date(item.created_at).toLocaleDateString()}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {output && (
+          <article className="artifact">
+            <h3>{output.title}</h3>
+            <Markdown
+              text={output.content}
+              citations={output.citations}
+              onReference={onReference}
+            />
+            <div className="mt-4 flex gap-2">
+              <button
+                className={secondaryButtonClass}
+                onClick={async () => {
+                  if (await copyText(exportedText())) setCopied(true);
+                  else setError('Copy failed. Download the file instead.');
+                }}
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+              <button className={secondaryButtonClass} onClick={download}>
+                {output.title === 'Presentation' ? 'Download slides' : 'Download'}
+              </button>
             </div>
-
-            <div data-testid="output-content">
-              <Markdown text={message.content} />
-            </div>
-
-            <div className="mt-6 border-t border-neutral-200 pt-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                Sources used
-              </div>
-              {/* Always present, and empty when the answer used no sources. */}
-              <ul data-testid="output-sources" className="list-disc pl-5 text-sm">
-                {citations.map((citation) => (
-                  <li key={citation.source_id} className="mt-1 break-words">
-                    {citation.title}
-                  </li>
-                ))}
-              </ul>
-              {citations.length === 0 && (
-                <p className="mt-1 text-sm text-neutral-500">No sources were used.</p>
-              )}
-            </div>
-          </>
+          </article>
         )}
       </div>
     </section>

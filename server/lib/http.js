@@ -20,6 +20,7 @@ const isUuid = (value) => typeof value === "string" && UUID.test(value);
 // Supabase returns { data, error } instead of throwing. This throws on error
 // so the error handler can answer with a 500.
 function unwrap({ data, error }) {
+  if (error?.code === "WD010") throw invalid("A project can hold up to 10 sources.");
   if (error) throw new Error(`Supabase: ${error.message}`);
   return data;
 }
@@ -74,7 +75,7 @@ function toMessage(row) {
     content: row.content,
     output_style: row.output_style,
     engine: row.engine,
-    citations: (row.citations || []).map(({ source_id, title }) => ({ source_id, title })),
+    citations: row.citations || [],
     created_at: iso(row.created_at),
   };
 }
