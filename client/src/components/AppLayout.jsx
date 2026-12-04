@@ -17,11 +17,11 @@ export default function AppLayout() {
       <header className="shrink-0 border-b border-neutral-200 bg-white">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 px-4">
           <div className="flex items-center gap-6">
-            <Link to="/app/jobs" className="text-lg font-semibold tracking-tight">
-              Jobbook
+            <Link to="/app/jobs" className="wordmark">
+              WillDo
             </Link>
             <Link to="/app/jobs" className="text-sm text-neutral-600 hover:text-[#0a0a0a]">
-              Jobs
+              Projects
             </Link>
           </div>
           <div className="flex items-center gap-4">

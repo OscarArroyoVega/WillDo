@@ -2,8 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useSession } from '../auth/SessionProvider.jsx';
 
 // Every backend call in the app goes through this file.
-// Paths and bodies match docs/api-contract.md exactly.
-const BASE_URL = 'http://localhost:3101/api';
+// Paths and bodies match specs/workspace.md exactly.
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3101/api').replace(/\/$/,'');
 
 export class ApiError extends Error {
   constructor(code, message, status) {
@@ -72,6 +72,14 @@ function createApi(getToken) {
     createSource: (jobId, source) => call('POST', `/jobs/${jobId}/sources`, source),
     getSource: (jobId, sourceId) => call('GET', `/jobs/${jobId}/sources/${sourceId}`),
     deleteSource: (jobId, sourceId) => call('DELETE', `/jobs/${jobId}/sources/${sourceId}`),
+
+    listConnections: id => call('GET', `/jobs/${id}/connections`),
+    connect: (id, body) => call('POST', `/jobs/${id}/connections`, body),
+    listTypes: id => call('GET', `/jobs/${id}/studio/types`),
+    draftType: (id, brief) => call('POST', `/jobs/${id}/studio/types/draft`, {brief}),
+    saveType: (id, draft) => call('POST', `/jobs/${id}/studio/types`, draft),
+    listOutputs: id => call('GET', `/jobs/${id}/studio/outputs`),
+    generate: (id, type_id, message_id) => call('POST', `/jobs/${id}/studio/outputs`, {type_id,message_id}),
 
     // Chat
     listMessages: (jobId) => call('GET', `/jobs/${jobId}/messages`),

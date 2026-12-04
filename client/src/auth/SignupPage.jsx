@@ -35,7 +35,7 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthCard title="Sign up" subtitle="Create an account to start your first job.">
+    <AuthCard title="Sign up" subtitle="Create an account to start your first project.">
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <label className="block text-sm font-medium">
           Email

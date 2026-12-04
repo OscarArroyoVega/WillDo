@@ -76,23 +76,41 @@ export function parseMarkdown(text) {
   return blocks;
 }
 
-// Splits a line on **bold** spans and returns text and <strong> pieces.
-function renderInline(text) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => {
-    if (part.length > 4 && part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={index}>{part.slice(2, -2)}</strong>;
-    }
-    return part;
-  });
-}
-
 const HEADING_CLASSES = {
   1: 'text-xl font-semibold tracking-tight',
   2: 'text-lg font-semibold tracking-tight',
   3: 'text-base font-semibold',
 };
 
-export default function Markdown({ text, compact = false }) {
+export default function Markdown({ text, compact = false, citations = [], onReference }) {
+  // Legacy answers stored citations in ascending marker order without a number.
+  const numbers = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => +m[1]))].sort(
+    (a, b) => a - b,
+  );
+  const byNumber = new Map(citations.map((ref, i) => [ref.number ?? numbers[i], ref]));
+  function renderInline(line) {
+    return line.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**'))
+        return <strong key={i}>{renderInline(part.slice(2, -2))}</strong>;
+      const ref = byNumber.get(Number(part.slice(1, -1)));
+      if (onReference && /^\[\d+\]$/.test(part) && ref)
+        return (
+          <button
+            key={i}
+            type="button"
+            className="cite"
+            aria-label={`Open reference ${part}: ${ref.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onReference(ref);
+            }}
+          >
+            {part}
+          </button>
+        );
+      return part;
+    });
+  }
   const blocks = parseMarkdown(text);
   const gap = compact ? 'space-y-2' : 'space-y-3';
 

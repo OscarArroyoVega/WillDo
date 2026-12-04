@@ -144,24 +144,12 @@ function checkMessage(message, role) {
     equal(message.engine, null, "user engine");
     equal(message.citations, [], "user citations");
   } else {
-    assert(STYLES.includes(message.output_style), `assistant output_style is ${message.output_style}`);
-    equal(message.engine, "builtin", "assistant engine");
+    equal(message.output_style, null, "chat format");
+    equal(message.engine, "openrouter", "assistant engine");
     for (const citation of message.citations) {
-      sameKeys(citation, ["source_id", "title"], "citation");
+      sameKeys(citation, ["source_id", "title","number","start","end","locator","excerpt"], "citation");
     }
   }
-}
-
-// The citations an answer should carry: one per distinct [n] marker, in order.
-function expectedCitations(content, sources) {
-  const numbers = new Set();
-  for (const match of content.matchAll(/\[(\d+)\]/g)) {
-    const n = Number(match[1]);
-    if (n >= 1 && n <= sources.length) numbers.add(n);
-  }
-  return [...numbers]
-    .sort((a, b) => a - b)
-    .map((n) => ({ source_id: sources[n - 1].id, title: sources[n - 1].title }));
 }
 
 // --- Test data ----------------------------------------------------------------
@@ -214,10 +202,10 @@ async function run() {
 
     console.log("Health and auth");
 
-    await test("GET /health is public and reports the built-in engine", async () => {
+    await test("GET /health is public and reports OpenRouter", async () => {
       const response = await call("GET", "/health");
       equal(response.status, 200, "status");
-      equal(response.json, { status: "ok", engine: "builtin" }, "body");
+      equal(response.json, { status: "ok", engine: "openrouter" }, "body");
     });
 
     await test("GET /jobs with no token returns 401 unauthorized", async () => {
@@ -452,66 +440,30 @@ async function run() {
       equal(user.job_id, job.id, "user job_id");
       equal(assistant.job_id, job.id, "assistant job_id");
       assert(Date.parse(assistant.created_at) >= Date.parse(user.created_at), "answer is dated before its question");
-      equal(assistant.citations, expectedCitations(assistant.content, sources), "citations");
+      for (const ref of assistant.citations) {
+        assert(assistant.content.includes(`[${ref.number}]`), "missing reference marker");
+        assert(sources.some(source => source.id === ref.source_id), "unknown source");
+      }
       exchanges.push({ question, user, assistant });
       return assistant;
     }
-    const lines = (content) => content.split("\n").filter((line) => line.trim() !== "");
-
-    await test("POST messages answers in bullet points with [n] markers and citations", async () => {
+    await test("Chat returns citations with exact source passages", async () => {
       const answer = await ask(QUESTION_HYGIENE);
-      equal(answer.output_style, "bullet_points", "output_style");
-      const bullets = lines(answer.content);
-      assert(bullets.length >= 1 && bullets.length <= 7, `expected 1 to 7 bullets, got ${bullets.length}`);
-      assert(bullets.every((line) => /^- .+\[\d+\]$/.test(line)), `not every line is a "- ... [n]" bullet:\n${answer.content}`);
-      assert(/five-star food hygiene rating/.test(answer.content), "the answer does not quote the matching passage");
-      assert(answer.citations.length >= 1, "no citations");
-      equal(answer.citations[0], { source_id: sources[0].id, title: "Tender notice" }, "first citation");
+      assert(answer.citations.some(ref => ref.excerpt.includes("five-star")), "missing evidence");
     });
-
-    await test("POST messages for an unrelated question says the sources do not cover it", async () => {
+    await test("An unrelated question has no citations", async () => {
       const answer = await ask(QUESTION_UNRELATED);
-      assert(answer.content.startsWith("The sources in this job do not cover"), `content was: ${answer.content}`);
-      equal(answer.citations, [], "citations");
-      assert(!/\[\d+\]/.test(answer.content), "the answer has a [n] marker");
+      equal(answer.content,"The approved sources do not cover this question.","insufficient evidence");
+      equal(answer.citations,[],"citations");
     });
-
-    await test("Briefing doc style has the three sections and cites both sources", async () => {
-      await call("PUT", jobPath, { token: demoToken, body: { output_style: "briefing_doc" } });
+    await test("Generate a saved executive summary from the selected conversation", async () => {
       const answer = await ask(QUESTION_BOTH);
-      equal(answer.output_style, "briefing_doc", "output_style");
-      const overview = answer.content.indexOf("## Overview");
-      const keyPoints = answer.content.indexOf("## Key points");
-      const next = answer.content.indexOf("## What to do next");
-      assert(overview === 0 && keyPoints > overview && next > keyPoints, `sections missing or out of order:\n${answer.content}`);
-      const keyLines = lines(answer.content.slice(keyPoints, next)).slice(1);
-      const nextLines = lines(answer.content.slice(next)).slice(1);
-      assert(keyLines.length >= 1 && keyLines.every((line) => line.startsWith("- ")), "Key points is not a bullet list");
-      assert(nextLines.length >= 1 && nextLines.every((line) => line.startsWith("- ")), "What to do next is not a bullet list");
-      equal(answer.citations.map((citation) => citation.title), ["Tender notice", "site-visit-notes.md"], "citation titles in source order");
-    });
-
-    await test("FAQ style uses ### question headings with a paragraph under each", async () => {
-      await call("PUT", jobPath, { token: demoToken, body: { output_style: "faq" } });
-      const answer = await ask(QUESTION_BOTH);
-      equal(answer.output_style, "faq", "output_style");
-      const blocks = answer.content.split("\n\n");
-      assert(blocks.length >= 2 && blocks.length % 2 === 0, `expected heading and paragraph pairs:\n${answer.content}`);
-      for (let i = 0; i < blocks.length; i += 2) {
-        assert(/^### .+\?$/.test(blocks[i]), `not a ### question heading: ${blocks[i]}`);
-        assert(!blocks[i + 1].startsWith("#") && /\[\d+\]/.test(blocks[i + 1]), `not a cited paragraph: ${blocks[i + 1]}`);
-      }
-      assert(blocks.length / 2 <= 5, "more than five question-and-answer pairs");
-    });
-
-    await test("Summary style is prose in one or two paragraphs with [n] markers", async () => {
-      await call("PUT", jobPath, { token: demoToken, body: { output_style: "summary" } });
-      const answer = await ask(QUESTION_BOTH);
-      equal(answer.output_style, "summary", "output_style");
-      const paragraphs = answer.content.split("\n\n");
-      assert(paragraphs.length >= 1 && paragraphs.length <= 2, `expected 1 or 2 paragraphs, got ${paragraphs.length}`);
-      assert(paragraphs.every((text) => !/^(#|- )/m.test(text)), "the summary has headings or bullets");
-      assert(/\[\d+\]/.test(answer.content), "no [n] markers");
+      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"executive"}});
+      equal(response.status,201,"status");
+      equal(response.json.message_id,answer.id,"selected answer");
+      assert(response.json.citations.length > 0,"missing evidence");
+      const saved = await call("GET",jobPath + "/studio/outputs",{token:demoToken});
+      equal(saved.json[0].id,response.json.id,"saved output");
     });
 
     await test("GET messages lists every question and answer, oldest first", async () => {
@@ -543,14 +495,14 @@ async function run() {
       const response = await call("GET", `${jobPath}/export`, { token: demoToken });
       equal(response.status, 200, "status");
       sameKeys(response.json, ["filename", "mime_type", "content"], "export");
-      equal(response.json.filename, "qa-check-harbourside-catering-tender-summary.md", "filename");
+      equal(response.json.filename, "qa-check-harbourside-catering-tender-answer.md", "filename");
       equal(response.json.mime_type, "text/markdown", "mime_type");
       const layout = exportLayout({
         title: jobTitle,
         question: latest.question,
-        label: "Summary",
+        label: "Chat answer",
         answer: latest.assistant.content,
-        sourcesBlock: "1. Tender notice\n2. site-visit-notes.md",
+        sourcesBlock: latest.assistant.citations.map(ref => `${ref.number}. ${ref.title}`).join("\n"),
       });
       assert(layout.test(response.json.content), `layout differs from the contract:\n${response.json.content}`);
     });
@@ -559,13 +511,13 @@ async function run() {
       const first = exchanges[0];
       const response = await call("GET", `${jobPath}/export?message_id=${first.assistant.id}`, { token: demoToken });
       equal(response.status, 200, "status");
-      equal(response.json.filename, "qa-check-harbourside-catering-tender-bullet-points.md", "filename");
+      equal(response.json.filename, "qa-check-harbourside-catering-tender-answer.md", "filename");
       const layout = exportLayout({
         title: jobTitle,
         question: first.question,
-        label: "Bullet points",
+        label: "Chat answer",
         answer: first.assistant.content,
-        sourcesBlock: "1. Tender notice",
+        sourcesBlock: first.assistant.citations.map(ref => `${ref.number}. ${ref.title}`).join("\n"),
       });
       assert(layout.test(response.json.content), `layout differs from the contract:\n${response.json.content}`);
     });
@@ -577,7 +529,7 @@ async function run() {
       const layout = exportLayout({
         title: jobTitle,
         question: QUESTION_UNRELATED,
-        label: "Bullet points",
+        label: "Chat answer",
         answer: notCovered.assistant.content,
         sourcesBlock: "No sources were used.",
       });
@@ -639,8 +591,8 @@ async function run() {
       const reread = await call("GET", jobPath, { token: demoToken });
       equal(reread.json.source_count, 9, "job source_count");
       const messages = await call("GET", `${jobPath}/messages`, { token: demoToken });
-      const briefing = messages.json.find((message) => message.output_style === "briefing_doc");
-      equal(briefing.citations.map((citation) => citation.title), ["Tender notice", "site-visit-notes.md"], "saved citations");
+      const original = exchanges.at(-1).assistant;
+      equal(messages.json.find(row => row.id === original.id).citations,original.citations,"saved citations");
     });
 
     console.log("\nSecond user cannot reach the demo user's data");

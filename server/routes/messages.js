@@ -3,7 +3,7 @@
 
 const express = require("express");
 const { answerQuestion } = require("../lib/answerEngine");
-const { HttpError, requiredText, toMessage, touchJob, unwrap } = require("../lib/http");
+const { HttpError, requiredText, toMessage, unwrap } = require("../lib/http");
 
 const router = express.Router();
 
@@ -16,24 +16,24 @@ router.get("/", async (req, res) => {
       .from("messages")
       .select("*")
       .eq("job_id", req.job.id)
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: true }),
   );
   res.json(rows.map(toMessage));
 });
 
 // POST — save the question, answer it from the job's sources, save the answer.
 router.post("/", async (req, res) => {
-  const { supabase, job, user } = req;
+  const { supabase, job } = req;
   const question = requiredText(req.body?.content, "content", 4000);
 
-  // Sources oldest first: the first one is [1].
+  // Retrieval assigns citation numbers after ranking passages.
   const sources = unwrap(
     await supabase
       .from("sources")
-      .select("id, title, content")
+      .select("id, title, content, sections")
       .eq("job_id", job.id)
       .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
+      .order("id", { ascending: true }),
   );
   if (sources.length === 0) {
     throw new HttpError(400, "no_sources", "Add a source before you start chatting.");
@@ -46,42 +46,21 @@ router.post("/", async (req, res) => {
       .select("role, content")
       .eq("job_id", job.id)
       .order("created_at", { ascending: false })
-      .limit(HISTORY_LENGTH)
+      .limit(HISTORY_LENGTH),
   );
   const history = recent.reverse();
 
-  const userRow = unwrap(
-    await supabase
-      .from("messages")
-      .insert({ job_id: job.id, user_id: user.id, role: "user", content: question })
-      .select("*")
-      .single()
+  const answer = await answerQuestion({ question, sources, history });
+  const turns = unwrap(
+    await supabase.rpc("save_exchange", {
+      project: job.id,
+      question,
+      answer: answer.content,
+      refs: answer.citations,
+    }),
   );
-
-  // The style saved on the job at the moment the question was sent.
-  const answer = await answerQuestion({
-    question,
-    sources,
-    outputStyle: job.output_style,
-    history,
-  });
-
-  const assistantRow = unwrap(
-    await supabase
-      .from("messages")
-      .insert({
-        job_id: job.id,
-        user_id: user.id,
-        role: "assistant",
-        content: answer.content,
-        output_style: job.output_style,
-        engine: answer.engine,
-        citations: answer.citations,
-      })
-      .select("*")
-      .single()
-  );
-  await touchJob(supabase, job.id);
+  const userRow = turns.find((row) => row.role === "user");
+  const assistantRow = turns.find((row) => row.role === "assistant");
 
   res.status(201).json({
     user_message: toMessage(userRow),

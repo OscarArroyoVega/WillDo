@@ -93,7 +93,7 @@ export default function AddSourceForm({ onSave, onCancel }) {
       <ErrorMessage message={error} testId="source-error" />
       <div className="flex gap-2">
         <button type="submit" data-testid="save-source" disabled={saving} className={primaryButtonClass}>
-          Save
+          Approve source
         </button>
         <button type="button" onClick={onCancel} className={secondaryButtonClass}>
           Cancel

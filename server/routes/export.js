@@ -11,7 +11,7 @@ const router = express.Router();
 //   -> "riverside-council-cleaning-tender-bullet-points.md"
 function buildFilename(jobTitle, outputStyle) {
   const titlePart = jobTitle.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-");
-  const stylePart = outputStyle.replace(/_/g, "-");
+  const stylePart = (outputStyle || "answer").replace(/_/g, "-");
   return `${titlePart}-${stylePart}.md`;
 }
 
@@ -37,7 +37,7 @@ function buildContent({ job, question, answer }) {
     `# ${job.title}`,
     "",
     `**Question:** ${question}`,
-    `**Output style:** ${OUTPUT_STYLES[answer.output_style].label}`,
+    `**Output style:** ${OUTPUT_STYLES[answer.output_style]?.label || "Chat answer"}`,
     `**Exported:** ${exportedAt}`,
     "",
     "---",

@@ -1,4 +1,4 @@
-// Jobbook backend — Express server entry point.
+// WillDo backend — Express server entry point.
 
 require("./env").loadEnv();
 
@@ -32,6 +32,8 @@ app.use("/api/health", healthRouter);
 app.use("/api/jobs", requireAuth);
 app.use("/api/jobs/:jobId/sources", loadJob, sourcesRouter);
 app.use("/api/jobs/:jobId/messages", loadJob, messagesRouter);
+app.use("/api/jobs/:jobId/connections", loadJob, require("./routes/connections"));
+app.use("/api/jobs/:jobId/studio", loadJob, require("./routes/studio"));
 app.use("/api/jobs/:jobId/export", loadJob, exportRouter);
 app.use("/api/jobs", jobsRouter);
 
@@ -60,8 +62,7 @@ app.use((err, req, res, next) => {
 });
 
 const server = app.listen(PORT, () => {
-  const engine = process.env.ANTHROPIC_API_KEY ? "claude" : "builtin";
-  console.log(`Jobbook API listening on http://localhost:${PORT}/api (answer engine: ${engine})`);
+  console.log(`WillDo API listening on http://localhost:${PORT}/api`);
 });
 
 server.on("error", (err) => {

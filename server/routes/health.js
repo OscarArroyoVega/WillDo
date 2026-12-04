@@ -7,7 +7,7 @@ const router = express.Router();
 router.get("/", (req, res) => {
   res.json({
     status: "ok",
-    engine: process.env.ANTHROPIC_API_KEY ? "claude" : "builtin",
+    engine: "openrouter",
   });
 });
 

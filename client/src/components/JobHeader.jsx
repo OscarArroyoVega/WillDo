@@ -7,7 +7,7 @@ import {
   secondaryButtonClass,
 } from './ui.jsx';
 
-// The job title as the page heading, with Rename and Delete job.
+// The job title as the page heading, with Rename and Delete project.
 // `mode` is 'rename', 'delete', or null. The page owns it so that only one
 // form with a `title` input is ever open in the workspace at a time.
 export default function JobHeader({ job, mode, onModeChange, onRename, onDelete }) {
@@ -51,7 +51,7 @@ export default function JobHeader({ job, mode, onModeChange, onRename, onDelete 
           <input
             type="text"
             name="title"
-            aria-label="Job name"
+            aria-label="Project name"
             required
             autoFocus
             maxLength={200}
@@ -93,7 +93,7 @@ export default function JobHeader({ job, mode, onModeChange, onRename, onDelete 
             onClick={() => open('delete')}
             className={`${secondaryButtonClass} text-red-600`}
           >
-            Delete job
+            Delete project
           </button>
         </div>
       )}
@@ -103,7 +103,7 @@ export default function JobHeader({ job, mode, onModeChange, onRename, onDelete 
           data-testid="delete-job-confirm"
           className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm"
         >
-          <span>Delete this job, its sources, and its chat? This cannot be undone.</span>
+          <span>Delete this project, its sources, chat, types, and outputs? This cannot be undone.</span>
           <button
             type="button"
             data-testid="confirm-delete-job"

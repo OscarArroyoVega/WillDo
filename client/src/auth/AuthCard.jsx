@@ -5,7 +5,7 @@ export default function AuthCard({ title, subtitle, children }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-12">
       <Link to="/" className="mb-8 text-xl font-semibold tracking-tight text-[#0a0a0a]">
-        Jobbook
+        WillDo
       </Link>
       <div className="w-full max-w-sm rounded-xl border border-neutral-200 bg-white p-8 shadow-sm">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>

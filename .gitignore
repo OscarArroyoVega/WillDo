@@ -80,3 +80,4 @@ plan.md
 # Presenter UI build output (committed source lives in presenter/src and presenter/server)
 presenter/dist/
 presenter/node_modules/
+connectors.local.json
