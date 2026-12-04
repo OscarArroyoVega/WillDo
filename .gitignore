@@ -29,16 +29,12 @@ supabase/.branches/
 supabase/.temp/
 
 # Generated run artifacts
-# These are produced per user run and should not be committed from the root
-# of the repo. The exception is examples/mini-twenty/, which IS committed.
-/server/
-/client/
-/docs/scope.md
-/docs/reference-brief.md
-/docs/prd.md
-/docs/decisions.md
-/docs/user-stories.md
-/docs/api-contract.md
+# The upstream kit ignores server/, client/ and the generated docs.
+# This repo keeps them, because the build (Jobbook) is the product here.
+# Secrets stay out: .env files are ignored at every level (see Environment above).
+
+# Playwright MCP snapshots and downloads from QA runs
+.playwright-mcp/
 
 # Logs
 logs/
@@ -84,3 +80,4 @@ plan.md
 # Presenter UI build output (committed source lives in presenter/src and presenter/server)
 presenter/dist/
 presenter/node_modules/
+connectors.local.json
