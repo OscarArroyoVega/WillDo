@@ -1,10 +1,15 @@
-# Working on WillDo
+# WillDo
 
-WillDo turns project evidence into cited conversation and reusable documents. Read [PRD](prd.md), [workspace contract](workspace.md), [source connections](connections.md), and [design](design.md) before changing a workflow.
+WillDo turns approved project sources into cited answers and user-chosen outputs.
 
-- The product baseline is the Sprint Zero build on `jobbook-mvp`. Keep the React/Vite client, Express API, Supabase Auth and Postgres ownership model. Existing job IDs, URLs and saved answers must continue to work.
-- User-facing language is “project.” Keep `jobs` in persistence and API paths for compatibility. Add idempotent migrations in `server/migrations`; run them in filename order. Use the user's token in data routes.
-- Only a project owner's approval in Sources can initiate a connection import. Loading the catalog must never fetch underlying content. Scope credentials, paths, database tables and model slugs on the server.
-- Treat chat as research. Generate a separate saved output only when the user chooses a tile. Keep templates editable before saving and expose citations in both the chat and the artifact.
-- Make failures visible and preserve the user's input. Check migration from populated Jobbook data, source isolation, grounding, and the end-to-end creator flow.
-- Run `npm test` in server and `npm run build` in client. The setup and live integration commands are in the root README. Historical Sprint Zero files describe the previous build.
+- Call it a **project** in the UI. Keep existing `jobs` API paths, database IDs, and saved history compatible.
+- Require explicit approval in Sources before reading a connection for that project. Use the signed-in user's token for project data access.
+- Ground answers and outputs in the project's approved evidence. Keep citations traceable to the exact passage or row. Save an output only when the user chooses a format.
+- The deployment owner selects OpenRouter models. Keep model selection and connector credentials on the server.
+
+## Checks from the repository root
+
+- Server changes: `npm --prefix server test`
+- Client changes: `npm --prefix client run build`
+
+For feature details, open the relevant [product](prd.md), [workspace](workspace.md), [connection](connections.md), or [design](design.md) spec.
