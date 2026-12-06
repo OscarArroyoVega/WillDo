@@ -32,6 +32,7 @@ app.use("/api/health", healthRouter);
 app.use("/api/jobs", requireAuth);
 app.use("/api/jobs/:jobId/sources", loadJob, sourcesRouter);
 app.use("/api/jobs/:jobId/messages", loadJob, messagesRouter);
+app.use("/api/jobs/:jobId/chat", loadJob, require("./routes/chat"));
 app.use("/api/jobs/:jobId/connections", loadJob, require("./routes/connections"));
 app.use("/api/jobs/:jobId/studio", loadJob, require("./routes/studio"));
 app.use("/api/jobs/:jobId/export", loadJob, exportRouter);

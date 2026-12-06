@@ -23,9 +23,9 @@ export default function NewJobForm({ onSave, onCancel }) {
     <form
       onSubmit={handleSubmit}
       data-testid="new-job-form"
-      className="rounded-xl border border-neutral-200 bg-white p-5"
+      className="card p-5"
     >
-      <label className="block text-sm font-medium">
+      <label className="field">
         Project name
         <input
           type="text"
@@ -36,7 +36,7 @@ export default function NewJobForm({ onSave, onCancel }) {
           placeholder="For example: Riverside Council cleaning tender"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          className={`${inputClass} mt-1`}
+          className={inputClass}
         />
       </label>
       <div className="mt-3">

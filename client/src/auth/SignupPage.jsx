@@ -62,17 +62,17 @@ export default function SignupPage() {
             onChange={(event) => setPassword(event.target.value)}
             className={authInputClass}
           />
-          <span className="mt-1 block text-xs font-normal text-neutral-500">
+          <span className="mt-1 block text-[13px] font-normal">
             At least 6 characters.
           </span>
         </label>
         {error && (
-          <p role="alert" data-testid="auth-error" className="text-sm text-red-600">
+          <p role="alert" data-testid="auth-error" className="error-text">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" data-testid="auth-notice" className="text-sm text-neutral-700">
+          <p role="status" data-testid="auth-notice" className="text-sm">
             {notice}
           </p>
         )}
@@ -85,9 +85,9 @@ export default function SignupPage() {
           Sign up
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-neutral-600">
+      <p className="mt-6 text-center text-sm">
         Already have an account?{' '}
-        <Link to="/login" data-testid="go-to-login" className="font-medium text-indigo-600 hover:underline">
+        <Link to="/login" data-testid="go-to-login" className="font-medium underline underline-offset-2">
           Log in
         </Link>
       </p>

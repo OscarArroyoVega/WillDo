@@ -1,15 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AddSourceForm from './AddSourceForm.jsx';
-import { ErrorMessage, inputClass, primaryButtonClass, secondaryButtonClass } from './ui.jsx';
+import SourceTypePicker from './SourceTypePicker.jsx';
+import YouTubeForm from './YouTubeForm.jsx';
+import { ErrorMessage, primaryButtonClass, secondaryButtonClass } from './ui.jsx';
 
-export default function ConnectionForm({ catalog, project, onConnect, onSave, onCancel }) {
-  const [choice, setChoice] = useState('text');
+// "Add a source": the source types are always shown. Picking one opens the
+// form for that type underneath. Nothing is imported until the user approves.
+export default function ConnectionForm({ catalog, project, onConnect, onSave }) {
+  // The picked source type, or null while only the types are shown.
+  const [choice, setChoice] = useState(null);
   const [files, setFiles] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const entry = catalog.find((e) => 'connection:' + e.id === choice);
   const local = choice === 'folder';
   const folder = files[0]?.webkitRelativePath.split('/')[0];
+
+  // Bring the form that just opened into view. It sits below the types.
+  const box = useRef(null);
+  useEffect(() => {
+    if (choice) box.current.scrollIntoView({ block: 'nearest' });
+  }, [choice]);
+
+  function close() {
+    setChoice(null);
+    setFiles([]);
+    setError('');
+  }
+
+  // The form closes once the source is saved. On an error it stays open,
+  // with what the user typed.
+  async function connect(body) {
+    await onConnect(body);
+    close();
+  }
+  async function save(source) {
+    await onSave(source);
+    close();
+  }
+
   async function approve(event) {
     event.preventDefault();
     setBusy(true);
@@ -28,7 +57,7 @@ export default function ConnectionForm({ catalog, project, onConnect, onSave, on
             ),
           }
         : { connector_id: entry.id };
-      await onConnect({ ...body, approved: true });
+      await connect({ ...body, approved: true });
     } catch (e) {
       setError(e.message);
     } finally {
@@ -36,29 +65,22 @@ export default function ConnectionForm({ catalog, project, onConnect, onSave, on
     }
   }
   return (
-    <div className="space-y-3">
-      <label className="field">
-        Source type
-        <select
-          className={inputClass}
-          value={choice}
-          disabled={busy}
-          onChange={(e) => {
-            setChoice(e.target.value);
-            setError('');
-          }}
-        >
-          <option value="text">Text or document</option>
-          <option value="folder">Folder on this device</option>
-          {catalog.map((e) => (
-            <option key={e.id} value={'connection:' + e.id}>
-              {e.title} · {e.kind}
-            </option>
-          ))}
-        </select>
-      </label>
-      {choice === 'text' ? (
-        <AddSourceForm onSave={onSave} onCancel={onCancel} />
+    <div className="space-y-3" ref={box}>
+      <SourceTypePicker
+        catalog={catalog}
+        value={choice}
+        disabled={busy}
+        onChange={(next) => {
+          // Picking the open type again closes it.
+          setChoice(next === choice ? null : next);
+          setFiles([]);
+          setError('');
+        }}
+      />
+      {choice === null ? null : choice === 'text' || choice === 'file' ? (
+        <AddSourceForm key={choice} upload={choice === 'file'} onSave={save} onCancel={close} />
+      ) : choice === 'youtube' ? (
+        <YouTubeForm project={project} onConnect={connect} onCancel={close} />
       ) : (
         <form className="space-y-3" onSubmit={approve}>
           {local && (
@@ -87,7 +109,8 @@ export default function ConnectionForm({ catalog, project, onConnect, onSave, on
               <p>{entry?.scope || `${files.length} documents`}</p>
               <p>
                 Save a read-only snapshot in <b>{project}</b>. Relevant passages are sent to
-                OpenRouter when you ask or generate an output.
+                the AI model when you ask or generate an output: Anthropic's Claude, or the model
+                picked in the chat settings.
               </p>
             </div>
           )}
@@ -96,12 +119,7 @@ export default function ConnectionForm({ catalog, project, onConnect, onSave, on
             <button className={primaryButtonClass} disabled={busy || (!entry && !folder)}>
               {busy ? 'Importing…' : 'Approve connection'}
             </button>
-            <button
-              type="button"
-              className={secondaryButtonClass}
-              disabled={busy}
-              onClick={onCancel}
-            >
+            <button type="button" className={secondaryButtonClass} disabled={busy} onClick={close}>
               Cancel
             </button>
           </div>

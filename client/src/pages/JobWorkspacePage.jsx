@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { useApi } from '../api/client.js';
-import JobHeader from '../components/JobHeader.jsx';
 import EvidenceDialog from '../components/EvidenceDialog.jsx';
 import SourcesPanel from '../components/SourcesPanel.jsx';
 import ChatPanel from '../components/ChatPanel.jsx';
 import OutputPanel from '../components/OutputPanel.jsx';
-import { ErrorMessage } from '../components/ui.jsx';
+import { ErrorMessage, countLabel } from '../components/ui.jsx';
 
 // /app/jobs/:id — the job workspace.
 // The key makes React start fresh when the user moves to a different job.
@@ -17,15 +16,12 @@ export default function JobWorkspacePage() {
 
 function Workspace({ jobId }) {
   const api = useApi();
-  const navigate = useNavigate();
+  const { setHeaderProject } = useOutletContext();
 
   const [job, setJob] = useState(null);
   const [sources, setSources] = useState([]);
   const [messages, setMessages] = useState([]);
   const [loadError, setLoadError] = useState('');
-
-  // Which form is open: 'rename', 'delete', 'source', or null. Only one at a time.
-  const [openForm, setOpenForm] = useState(null);
 
   // The answer picked in the chat. null means "show the latest answer".
   const [selectedId, setSelectedId] = useState(null);
@@ -38,6 +34,14 @@ function Workspace({ jobId }) {
   const [types, setTypes] = useState([]);
   const [outputs, setOutputs] = useState([]);
   const [reference, setReference] = useState(null);
+  // The chat menus and what this project picked: { models, model, chunking }.
+  const [chat, setChat] = useState(null);
+  // Full source texts already fetched, by source id. A source is a snapshot,
+  // so its text never changes.
+  const texts = useRef(new Map());
+  // Counts openings of the text window, so a slow fetch cannot fill or
+  // reopen a window the user has moved on from.
+  const opened = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -48,9 +52,11 @@ function Workspace({ jobId }) {
       api.listConnections(jobId),
       api.listTypes(jobId),
       api.listOutputs(jobId),
+      api.getChat(jobId),
     ])
-      .then(([loadedJob, loadedSources, loadedMessages, connections, formats, documents]) => {
+      .then(([loadedJob, loadedSources, loadedMessages, connections, formats, documents, chatSettings]) => {
         if (!active) return;
+        setChat(chatSettings);
         setCatalog(connections);
         setTypes(formats);
         setOutputs(documents);
@@ -66,11 +72,22 @@ function Workspace({ jobId }) {
     };
   }, [api, jobId]);
 
+  // Puts this project's name in the top bar, where it can be renamed.
+  const title = job?.title;
+  useEffect(() => {
+    if (!title) return undefined;
+    setHeaderProject({
+      title,
+      onRename: async (next) => setJob(await api.updateJob(jobId, { title: next })),
+    });
+    return () => setHeaderProject(null);
+  }, [api, jobId, title, setHeaderProject]);
+
   if (loadError) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-10">
         <ErrorMessage message={loadError} testId="job-load-error" />
-        <Link to="/app/jobs" className="text-sm font-medium text-indigo-600 hover:underline">
+        <Link to="/app/jobs" className="text-link">
           Back to projects
         </Link>
       </div>
@@ -78,7 +95,7 @@ function Workspace({ jobId }) {
   }
 
   if (!job) {
-    return <p className="px-4 py-10 text-center text-sm text-neutral-500">Loading project…</p>;
+    return <p className="px-4 py-10 text-center text-sm">Loading project…</p>;
   }
 
   // The output box shows the answer picked in the chat, or else the latest one.
@@ -86,21 +103,9 @@ function Workspace({ jobId }) {
   const latestAnswer = answers.length > 0 ? answers[answers.length - 1] : null;
   const shownAnswer = answers.find((message) => message.id === selectedId) || latestAnswer;
 
-  async function handleRename(title) {
-    const updated = await api.updateJob(jobId, { title });
-    setJob(updated);
-    setOpenForm(null);
-  }
-
-  async function handleDelete() {
-    await api.deleteJob(jobId);
-    navigate('/app/jobs', { replace: true });
-  }
-
   async function handleConnect(body) {
     const source = await api.connect(jobId, body);
     setSources((current) => [...current.filter((item) => item.id !== source.id), source]);
-    setOpenForm(null);
   }
 
   async function handleAddSource(source) {
@@ -108,7 +113,6 @@ function Workspace({ jobId }) {
     // The list only needs the summary fields, not the full text.
     const { content: _content, ...listItem } = created;
     setSources((current) => [...current, listItem]);
-    setOpenForm(null);
   }
 
   async function handleRemoveSource(source) {
@@ -135,45 +139,90 @@ function Workspace({ jobId }) {
     }
   }
 
+  async function loadSource(sourceId) {
+    if (!texts.current.has(sourceId))
+      texts.current.set(sourceId, await api.getSource(jobId, sourceId));
+    return texts.current.get(sourceId);
+  }
+
+  function closeReference() {
+    opened.current += 1;
+    setReference(null);
+  }
+
+  // A reference number opens the whole source, scrolled to the passage the
+  // answer used, which is highlighted. The saved passage shows at once and
+  // the rest of the text follows.
+  // Saves a new model or chunking setting for this project. May throw.
+  async function handleChatSetting(changes) {
+    setChat(await api.saveChat(jobId, changes));
+  }
+
+  // Starts the conversation again. Saved outputs stay. May throw.
+  async function handleClearChat() {
+    await api.clearChat(jobId);
+    setMessages([]);
+    setSelectedId(null);
+    setChatError('');
+  }
+
   async function openReference(ref) {
-    if (ref.excerpt) {
-      setReference(ref);
+    const turn = ++opened.current;
+    if (ref.excerpt) setReference(ref);
+    let source;
+    try {
+      source = await loadSource(ref.source_id);
+    } catch (err) {
+      if (turn !== opened.current) return;
+      setReference({
+        ...ref,
+        note: !ref.excerpt
+          ? ''
+          : err.status === 404
+            ? 'This source is no longer in the project. Only the passage saved with the answer is shown.'
+            : 'The full source could not be loaded. Only the passage saved with the answer is shown.',
+      });
       return;
     }
-    try {
-      const source = await api.getSource(jobId, ref.source_id);
-      setReference({ ...ref, excerpt: source.content });
-    } catch {
-      setReference(ref);
+    if (turn !== opened.current) return;
+    if (!ref.excerpt) {
+      // An older answer saved the source only, not a passage.
+      setReference({ ...ref, text: source.content });
+      return;
     }
+    const saved = source.content.slice(ref.start, ref.end) === ref.excerpt;
+    const start = saved ? ref.start : source.content.indexOf(ref.excerpt);
+    setReference(
+      start < 0
+        ? ref
+        : { ...ref, text: source.content, start, end: start + ref.excerpt.length },
+    );
+  }
+
+  // Opens the whole text of a source in the same window as a reference.
+  async function openSourceText(source) {
+    const turn = ++opened.current;
+    const full = await loadSource(source.id);
+    if (turn !== opened.current) return;
+    setReference({
+      label: source.kind === 'youtube' ? 'Transcript' : 'Source text',
+      title: full.title,
+      locator: countLabel(full.char_count, 'character', 'characters'),
+      text: full.content,
+    });
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col gap-4 px-4 py-4">
-      <div className="shrink-0 space-y-3">
-        <Link to="/app/jobs" className="text-sm text-neutral-500 hover:text-[#0a0a0a]">
-          ← All projects
-        </Link>
-        <JobHeader
-          job={job}
-          mode={openForm === 'rename' || openForm === 'delete' ? openForm : null}
-          onModeChange={setOpenForm}
-          onRename={handleRename}
-          onDelete={handleDelete}
-        />
-      </div>
-
+    <div className="flex min-h-0 w-full flex-1 flex-col">
       <div className="workspace-grid">
         <SourcesPanel
           catalog={catalog}
           project={job.title}
           onConnect={handleConnect}
           sources={sources}
-          formOpen={openForm === 'source'}
-          onOpenForm={() => setOpenForm('source')}
-          onCloseForm={() => setOpenForm(null)}
           onAdd={handleAddSource}
           onRemove={handleRemoveSource}
+          onOpenText={openSourceText}
         />
         <ChatPanel
           messages={messages}
@@ -185,6 +234,9 @@ function Workspace({ jobId }) {
           onReference={openReference}
           onSend={handleSend}
           onSelect={(message) => setSelectedId(message.id)}
+          settings={chat}
+          onSetting={handleChatSetting}
+          onClear={handleClearChat}
         />
         <OutputPanel
           api={api}
@@ -196,7 +248,7 @@ function Workspace({ jobId }) {
           setOutputs={setOutputs}
           onReference={openReference}
         />
-        <EvidenceDialog reference={reference} onClose={() => setReference(null)} />
+        <EvidenceDialog reference={reference} onClose={closeReference} />
       </div>
     </div>
   );

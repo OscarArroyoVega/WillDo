@@ -43,7 +43,7 @@ export default function JobsPage() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Your projects</h1>
+        <h1 className="text-[26px] leading-[44px]">Your projects</h1>
         <button
           type="button"
           data-testid="new-job-button"
@@ -63,28 +63,28 @@ export default function JobsPage() {
       <div className="mt-6">
         <ErrorMessage message={error} />
 
-        {!error && jobs === null && <p className="text-sm text-neutral-500">Loading projects…</p>}
+        {!error && jobs === null && <p className="text-sm">Loading projects…</p>}
 
         {jobs !== null && jobs.length === 0 && (
           <p
             data-testid="jobs-empty"
-            className="rounded-xl border border-dashed border-neutral-300 bg-white px-6 py-10 text-center text-sm text-neutral-600"
+            className="border border-dashed border-[#111111] px-6 py-10 text-center text-sm"
           >
             No projects yet. Create your first project to get started.
           </p>
         )}
 
         {jobs !== null && jobs.length > 0 && (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {jobs.map((job) => (
               <li key={job.id}>
                 <Link
                   to={`/app/jobs/${job.id}`}
                   data-testid="job-card"
-                  className="block rounded-xl border border-neutral-200 bg-white px-5 py-4 hover:border-indigo-300 hover:shadow-sm"
+                  className="card block px-5 py-4"
                 >
-                  <div className="font-medium">{job.title}</div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-neutral-500">
+                  <div className="text-base font-semibold">{job.title}</div>
+                  <div className="mt-1 flex flex-wrap gap-x-3 text-[13px]">
                     <span>{countLabel(job.source_count, 'source', 'sources')}</span>
                     <span aria-hidden="true">·</span>
                     <span>Updated {formatDate(job.updated_at)}</span>

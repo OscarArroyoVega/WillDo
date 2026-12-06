@@ -7,7 +7,7 @@ const express = require("express");
 const { DatabaseSync } = require("node:sqlite");
 const { importConnector, pack, catalog } = require("../lib/connectors");
 const { retrieve, grounded, NO_EVIDENCE } = require("../lib/answerEngine");
-const { complete } = require("../lib/openrouter");
+const { complete, DEFAULT_MODEL } = require("../lib/claude");
 
 async function scratch(t) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "willdo-"));
@@ -88,24 +88,201 @@ test("HTTP approval gate rejects before it reads any connector", async (t) => {
 });
 
 test("owner routes each task and verifies references against retrieved evidence", async (t) => {
-  process.env.OPENROUTER_MODEL = "owner/general";
-  process.env.OPENROUTER_OUTPUT_MODEL = "owner/output";
-  process.env.OPENROUTER_API_KEY = "test-value";
+  const settings = ["ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_OUTPUT_MODEL", "ANTHROPIC_CHAT_MODEL"];
+  const before = Object.fromEntries(settings.map((name) => [name, process.env[name]]));
+  t.after(() => {
+    for (const name of settings)
+      if (before[name] === undefined) delete process.env[name];
+      else process.env[name] = before[name];
+  });
+  delete process.env.ANTHROPIC_MODEL;
+  delete process.env.ANTHROPIC_CHAT_MODEL;
+  process.env.ANTHROPIC_OUTPUT_MODEL = "owner-output-model";
+  process.env.ANTHROPIC_API_KEY = "test-value";
   let reply = "Launch in May [1].";
+  let stopReason = "end_turn";
   let request;
+  // Stands in for Anthropic's Messages API, so the test never uses the network.
   t.mock.method(global, "fetch", async (url, options) => {
-    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(String(url), "https://api.anthropic.com/v1/messages");
     request = JSON.parse(options.body);
-    return Response.json({ choices: [{ message: { content: reply } }] });
+    return Response.json({
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      model: request.model,
+      content: [{ type: "text", text: reply }],
+      stop_reason: stopReason,
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
   });
   const refs = retrieve([{ id: "a", title: "Brief", content: "Launch in May." }], "launch");
   const result = await grounded("OUTPUT", { model: "client/ignored" }, refs);
-  assert.equal(request.model, "owner/output");
+  assert.equal(request.model, "owner-output-model");
+  assert.equal(typeof request.system, "string");
   assert.deepEqual(result.citations, refs);
   reply = "Wrong marker [99]";
   await assert.rejects(grounded("CHAT", {}, refs), (err) => err.code === "invalid_citations");
+  assert.equal(request.model, DEFAULT_MODEL);
+  process.env.ANTHROPIC_MODEL = "owner-general-model";
   reply = NO_EVIDENCE;
   assert.deepEqual((await grounded("CHAT", {}, refs)).citations, []);
-  delete process.env.OPENROUTER_API_KEY;
+  assert.equal(request.model, "owner-general-model");
+  reply = "Cut short [1]";
+  stopReason = "max_tokens";
+  await assert.rejects(grounded("CHAT", {}, refs), (err) => err.code === "model_unavailable");
+  delete process.env.ANTHROPIC_API_KEY;
   await assert.rejects(complete("CHAT", "", {}), (err) => err.status === 503);
+});
+
+test("every chunking method cuts exact pieces that fit and cover the text", () => {
+  const { METHODS, SIZES, chunks, normalize } = require("../lib/chunking");
+  // Three topics, each a heading and several paragraphs of full sentences.
+  const topic = (name, word) =>
+    `## ${name}\n\n` +
+    Array.from({ length: 6 }, (_, i) =>
+      `The ${word} report number ${i} covers ${word} spending in detail. ` +
+      `Each ${word} figure was checked twice by the ${word} team. ` +
+      `Nobody disputed the ${word} totals this year.`,
+    ).join("\n\n");
+  const content = [topic("Harbour", "harbour"), topic("Library", "library"), topic("Roads", "roads")].join("\n\n");
+  const section = { start: 0, end: content.length, locator: "Report" };
+  for (const { id } of METHODS) {
+    for (const size of [300, 1000]) {
+      const plan = normalize({ method: id, size, overlap: 20 });
+      const spans = chunks(content, section, plan);
+      assert.ok(spans.length > 1, `${id}/${size}: more than one chunk`);
+      const covered = new Array(content.length).fill(false);
+      for (const [a, b] of spans) {
+        assert.ok(b > a && b - a <= size, `${id}/${size}: fits`);
+        assert.equal(content.slice(a, b), content.slice(a, b).trim(), `${id}/${size}: no stray white space`);
+        for (let i = a; i < b; i += 1) covered[i] = true;
+      }
+      // Nothing but white space is left out.
+      const missed = [...content].filter((char, i) => !covered[i] && /\S/.test(char)).length;
+      assert.equal(missed, 0, `${id}/${size}: covers the text`);
+    }
+  }
+  const of = (method, size = 1000) => chunks(content, section, normalize({ method, size })).map(([a, b]) => content.slice(a, b));
+  // Sentences and paragraphs are never cut in the middle.
+  for (const chunk of [...of("sentence", 300), ...of("paragraph", 500), ...of("recursive", 500)]) {
+    assert.match(chunk, /^(## |The |Each |Nobody )/);
+    assert.match(chunk, /(\.|Harbour|Library|Roads)$/);
+  }
+  // Structure: every chunk starts at a heading while a whole topic fits.
+  assert.deepEqual(of("structure", 4000).map((chunk) => chunk.slice(0, 6)), ["## Har", "## Lib", "## Roa"]);
+  // Topic: three subjects with their own wording come out as three chunks,
+  // with no headings or blank lines to help.
+  const subjects = [
+    "The harbour wall needs repair after the winter storms. Boats moored along the harbour quay pay a yearly mooring fee. The harbour master counts the boats on every tide. Storm damage to the quay wall costs the harbour most. Mooring fees for boats rose after the storms.",
+    "The library lends books to every resident for free. Readers return most books within three weeks. The library bought new shelves for the children books. Late books cost readers a small fine. Librarians say the shelves are full of returned books.",
+    "Potholes on the ring road are filled each spring. Traffic on the ring road doubles during the school run. The council resurfaced the road with new tarmac. Drivers report potholes through the council website. Fresh tarmac keeps the traffic moving and the potholes away.",
+  ];
+  const prose = subjects.join(" ");
+  const byTopic = chunks(prose, { start: 0, end: prose.length }, normalize({ method: "topic", size: 4000 }));
+  assert.deepEqual(byTopic.map(([x, y]) => prose.slice(x, y)), subjects);
+  // Each method names its own settings, and every name is a real setting.
+  for (const { id, params } of METHODS) {
+    assert.ok(params.includes("size"), `${id}: has a size`);
+    for (const name of params) assert.ok(name in normalize(), `${id}: ${name} is a setting`);
+  }
+  assert.deepEqual(
+    METHODS.filter(({ params }) => params.includes("overlap")).map(({ id }) => id),
+    ["fixed", "sentence"],
+  );
+  // Topic sensitivity: a higher one never gives fewer chunks.
+  const topicCount = (sensitivity) =>
+    chunks(content, section, normalize({ method: "topic", size: 4000, sensitivity })).length;
+  assert.ok(topicCount("low") <= topicCount("medium") && topicCount("medium") <= topicCount("high"));
+  assert.equal(normalize({ sensitivity: "extreme" }).sensitivity, "medium");
+  // Overlap repeats the end of a chunk at the start of the next; none does not.
+  const fixed = (overlap) => chunks(content, section, normalize({ method: "fixed", size: 500, overlap }));
+  assert.ok(fixed(20)[1][0] < fixed(20)[0][1]);
+  assert.ok(fixed(0)[1][0] >= fixed(0)[0][1]);
+  // Unknown values fall back to the defaults.
+  assert.deepEqual(normalize({ method: "made-up", size: 7, passages: 999 }), normalize());
+  assert.ok(SIZES.includes(normalize().size));
+  // The number of passages sent to the model follows the setting.
+  const sources = [{ id: "s", title: "Report", content }];
+  assert.equal(retrieve(sources, "harbour spending", { method: "sentence", size: 300, passages: 4 }).length, 4);
+  for (const ref of retrieve(sources, "library totals", { method: "topic" }))
+    assert.equal(content.slice(ref.start, ref.end), ref.excerpt);
+});
+
+test("the chat model is the project's pick only when the server offers it", async (t) => {
+  const { chatMenu, chatModel } = require("../lib/claude");
+  const settings = ["ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_CHAT_MODEL", "OPENROUTER_API_KEY"];
+  const before = Object.fromEntries(settings.map((name) => [name, process.env[name]]));
+  t.after(() => {
+    for (const name of settings)
+      if (before[name] === undefined) delete process.env[name];
+      else process.env[name] = before[name];
+  });
+  delete process.env.ANTHROPIC_MODEL;
+  delete process.env.ANTHROPIC_CHAT_MODEL;
+  delete process.env.OPENROUTER_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-value";
+
+  const requests = [];
+  // Stands in for Anthropic and OpenRouter, so the test never uses the network.
+  t.mock.method(global, "fetch", async (url, options = {}) => {
+    const body = options.body ? JSON.parse(options.body) : null;
+    requests.push({ url: String(url), body, auth: options.headers?.Authorization });
+    if (String(url) === "https://openrouter.ai/api/v1/models")
+      return Response.json({
+        data: [
+          { id: "acme/talker-2", name: "Acme: Talker 2", architecture: { output_modalities: ["text"] }, top_provider: { max_completion_tokens: 4096 } },
+          { id: "acme/painter", name: "Acme: Painter", architecture: { output_modalities: ["image"] } },
+        ],
+      });
+    if (String(url) === "https://openrouter.ai/api/v1/chat/completions")
+      return Response.json({ choices: [{ message: { content: "Launch in May [1]." }, finish_reason: "stop" }] });
+    return Response.json({
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      model: body.model,
+      content: [{ type: "text", text: "Launch in May [1]." }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  });
+
+  // Without an OpenRouter key: Anthropic models only, and no request for the list.
+  const direct = await chatMenu();
+  assert.ok(direct.every((model) => model.group === "Anthropic"));
+  assert.ok(direct.some((model) => model.id === DEFAULT_MODEL));
+  assert.equal(requests.length, 0);
+  assert.equal(chatModel("claude-haiku-5-5"), "claude-haiku-5-5");
+  assert.equal(chatModel("someone-elses-model"), DEFAULT_MODEL);
+  assert.equal(chatModel("openrouter:acme/talker-2"), DEFAULT_MODEL);
+  assert.equal(chatModel(null), DEFAULT_MODEL);
+
+  // With a key: text models from OpenRouter are added. The list request has no key in it.
+  process.env.OPENROUTER_API_KEY = "router-test-value";
+  const menu = await chatMenu();
+  assert.equal(requests.at(-1).auth, undefined);
+  const added = menu.filter((model) => model.group !== "Anthropic");
+  assert.deepEqual(added, [{ id: "openrouter:acme/talker-2", label: "Talker 2", group: "OpenRouter · Acme" }]);
+  assert.equal(chatModel("openrouter:acme/talker-2"), "openrouter:acme/talker-2");
+
+  const refs = retrieve([{ id: "a", title: "Brief", content: "Launch in May." }], "launch");
+  // An Anthropic pick goes to Anthropic.
+  await grounded("CHAT", {}, refs, chatModel("claude-sonnet-5-5"));
+  assert.equal(requests.at(-1).url, "https://api.anthropic.com/v1/messages");
+  assert.equal(requests.at(-1).body.model, "claude-sonnet-5-5");
+  // An OpenRouter pick goes to OpenRouter, with its own key and the model's limit.
+  const result = await grounded("CHAT", {}, refs, chatModel("openrouter:acme/talker-2"));
+  assert.equal(requests.at(-1).url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(requests.at(-1).body.model, "acme/talker-2");
+  assert.equal(requests.at(-1).body.max_tokens, 4096);
+  assert.equal(requests.at(-1).auth, "Bearer router-test-value");
+  assert.deepEqual(result.citations, refs);
+
+  // An owner model that is not on the list is offered first and is the default.
+  process.env.ANTHROPIC_CHAT_MODEL = "owner-chat-model";
+  assert.equal((await chatMenu())[0].id, "owner-chat-model");
+  assert.equal(chatModel(undefined), "owner-chat-model");
 });

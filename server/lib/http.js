@@ -39,7 +39,11 @@ const iso = (timestamp) => new Date(timestamp).toISOString();
 
 // --- Response shapes. user_id is never returned. ---
 
-const JOB_COLUMNS = "id, title, output_style, created_at, updated_at, sources(count)";
+// chat_model, chunking, chunking_options and chat_cleared_at are the chat
+// settings (migrations 005 and 006). They are loaded with the job but only
+// /chat returns them.
+const JOB_COLUMNS =
+  "id, title, output_style, chat_model, chunking, chunking_options, chat_cleared_at, created_at, updated_at, sources(count)";
 
 function toJob(row) {
   return {
@@ -59,6 +63,7 @@ function toSource(row, { withContent }) {
     title: row.title,
     kind: row.kind,
     file_name: row.file_name,
+    url: row.url ?? null,
     char_count: row.char_count,
     preview: row.content.slice(0, 200),
   };
@@ -80,6 +85,11 @@ function toMessage(row) {
   };
 }
 
+// Limits a query on messages to the ones after the user last cleared the
+// conversation. The time is passed back exactly as the database gave it.
+const sinceClear = (query, job) =>
+  job.chat_cleared_at ? query.gt("created_at", job.chat_cleared_at) : query;
+
 // Sets a job's updated_at to now.
 async function touchJob(supabase, jobId) {
   unwrap(
@@ -98,5 +108,6 @@ module.exports = {
   toJob,
   toSource,
   toMessage,
+  sinceClear,
   touchJob,
 };

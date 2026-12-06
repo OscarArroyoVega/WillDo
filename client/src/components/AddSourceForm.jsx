@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { ErrorMessage, inputClass, primaryButtonClass, secondaryButtonClass } from './ui.jsx';
 
-// The "Add source" form. Text can be pasted, or read from a .txt or .md file.
+// The form for a text source. With `upload`, the text is read from a .txt or
+// .md file; without it, the text is pasted.
 // The file is read here in the browser; only its text is sent to the backend.
 // `onSave({ title, content, kind, file_name })` may throw an API error.
-export default function AddSourceForm({ onSave, onCancel }) {
+export default function AddSourceForm({ upload = false, onSave, onCancel }) {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [fileName, setFileName] = useState(null);
@@ -54,19 +55,20 @@ export default function AddSourceForm({ onSave, onCancel }) {
     <form
       onSubmit={handleSubmit}
       data-testid="add-source-form"
-      className="space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3"
+      className="space-y-3"
     >
-      <label className="block text-xs font-medium text-neutral-600">
-        Upload a .txt or .md file (optional)
-        <input
-          type="file"
-          accept=".txt,.md"
-          data-testid="source-file-input"
-          onChange={handleFile}
-          className="mt-1 block w-full text-xs text-neutral-600 file:mr-2 file:rounded-md file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs file:font-medium"
-        />
-      </label>
-      <label className="block text-xs font-medium text-neutral-600">
+      {upload && (
+        <label className="field">
+          Choose a .txt or .md file
+          <input
+            type="file"
+            accept=".txt,.md"
+            data-testid="source-file-input"
+            onChange={handleFile}
+          />
+        </label>
+      )}
+      <label className="field">
         Title
         <input
           type="text"
@@ -75,10 +77,10 @@ export default function AddSourceForm({ onSave, onCancel }) {
           maxLength={200}
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          className={`${inputClass} mt-1`}
+          className={inputClass}
         />
       </label>
-      <label className="block text-xs font-medium text-neutral-600">
+      <label className="field">
         Text
         <textarea
           name="content"
@@ -87,11 +89,11 @@ export default function AddSourceForm({ onSave, onCancel }) {
           placeholder="Paste the text of your source here"
           value={content}
           onChange={(event) => setContent(event.target.value)}
-          className={`${inputClass} mt-1 resize-y`}
+          className={`${inputClass} resize-y`}
         />
       </label>
       <ErrorMessage message={error} testId="source-error" />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button type="submit" data-testid="save-source" disabled={saving} className={primaryButtonClass}>
           Approve source
         </button>

@@ -8,9 +8,10 @@
     "start": "node index.js",
     "migrate": "node migrate.js",
     "seed": "node seed.js",
-    "test": "node --test tests/workspace.test.js"
+    "test": "node --test tests/workspace.test.js tests/youtube.test.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@aws-sdk/client-s3": "^3.1184.0",
     "@supabase/supabase-js": "^2.120.0",
     "cors": "^2.8.6",

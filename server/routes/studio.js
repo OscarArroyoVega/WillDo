@@ -1,25 +1,50 @@
 const express = require("express");
-const { complete } = require("../lib/openrouter");
+const { complete } = require("../lib/claude");
 const { grounded, retrieve, NO_EVIDENCE } = require("../lib/answerEngine");
-const { HttpError, invalid, isUuid, notFound, requiredText, unwrap } = require("../lib/http");
+const {
+  HttpError,
+  invalid,
+  isUuid,
+  notFound,
+  requiredText,
+  sinceClear,
+  unwrap,
+} = require("../lib/http");
 const router = express.Router();
 
+// Both formats are written for a reader who was not in the conversation, so
+// they must not talk about "the excerpts" or about what the chat left out.
+const READER =
+  "Write for someone who has not seen the conversation. Do not mention the evidence, the excerpts, the conversation, or what the sources leave out.";
+
+// The slide layout below is what the client relies on to draw slides and to
+// build the PowerPoint file: "# " is the deck title, each "## " starts a slide.
 const builtins = [
-  {
-    id: "executive",
-    title: "Executive summary",
-    instructions: "Prepare a decision brief with key findings, implications and next steps.",
-  },
   {
     id: "presentation",
     title: "Presentation",
-    instructions:
-      "Write a slide deck in Markdown. Give each slide a heading and concise speaking points.",
+    instructions: [
+      "Write a slide deck in Markdown.",
+      "First line: '# ' and the deck title, at most 8 words, with no reference number.",
+      "Then 5 to 8 slides. Each slide starts with a '## ' heading of at most 8 words that states the slide's point. Do not number the slides and do not write 'Slide 1:'.",
+      "Under each heading put 2 to 4 '- ' bullets. Each bullet is one idea in at most 16 words. It ends with its reference number, with no full stop after the number.",
+      "Order the slides as a story: why the topic matters, the main points one per slide, then a last slide headed '## Key takeaways'.",
+      "No text outside the title, the headings and the bullets.",
+      READER,
+    ].join(" "),
   },
   {
     id: "summary",
     title: "Summary",
-    instructions: "Summarize the main points in short paragraphs.",
+    instructions: [
+      "Write a summary of at most 250 words in Markdown.",
+      "First line: '## ' and a heading that names the subject, with no reference number.",
+      "Then one sentence in bold with the single most important takeaway.",
+      "Then '### Key points' with 3 to 5 '- ' bullets of one sentence each.",
+      "Then '### In more detail' with 2 or 3 short paragraphs that explain the key points.",
+      "Use plain words and short sentences.",
+      READER,
+    ].join(" "),
   },
   { id: "email", title: "Email", instructions: "Draft a subject line and a concise email body." },
 ];
@@ -107,11 +132,12 @@ router.post("/outputs", async (req, res) => {
     await req.supabase.from("sources").select("id,title,content,sections").eq("job_id", req.job.id),
   );
   const byId = new Map(sources.map((s) => [s.id, s]));
+  // Turns from before the conversation was cleared are left out.
   const recent = unwrap(
-    await req.supabase
-      .from("messages")
-      .select("role,content,citations")
-      .eq("job_id", req.job.id)
+    await sinceClear(
+      req.supabase.from("messages").select("role,content,citations").eq("job_id", req.job.id),
+      req.job,
+    )
       .lte("created_at", message.created_at)
       .order("created_at", { ascending: false })
       .limit(10),

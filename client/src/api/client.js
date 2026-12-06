@@ -86,6 +86,15 @@ function createApi(getToken) {
     // Returns { user_message, assistant_message }. Can take up to two minutes.
     sendMessage: (jobId, content) => call('POST', `/jobs/${jobId}/messages`, { content }),
 
+    // Chat settings: { models, model, chunking }. The lists come from the
+    // server; the browser only sends back values from them.
+    getChat: (jobId) => call('GET', `/jobs/${jobId}/chat`),
+    // `changes` holds model, chunking ({ method, size, overlap, passages },
+    // any of them), or both.
+    saveChat: (jobId, changes) => call('PUT', `/jobs/${jobId}/chat`, changes),
+    // Starts the conversation again. Saved outputs stay.
+    clearChat: (jobId) => call('POST', `/jobs/${jobId}/chat/clear`),
+
     // Export. Leave messageId out to export the most recent answer.
     // Returns { filename, mime_type, content }.
     exportJob: (jobId, messageId) =>

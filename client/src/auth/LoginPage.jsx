@@ -57,7 +57,7 @@ export default function LoginPage() {
           />
         </label>
         {error && (
-          <p role="alert" data-testid="auth-error" className="text-sm text-red-600">
+          <p role="alert" data-testid="auth-error" className="error-text">
             {error}
           </p>
         )}
@@ -70,9 +70,9 @@ export default function LoginPage() {
           Log in
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-neutral-600">
+      <p className="mt-6 text-center text-sm">
         No account yet?{' '}
-        <Link to="/signup" data-testid="go-to-signup" className="font-medium text-indigo-600 hover:underline">
+        <Link to="/signup" data-testid="go-to-signup" className="font-medium underline underline-offset-2">
           Sign up
         </Link>
       </p>

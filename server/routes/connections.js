@@ -1,5 +1,6 @@
 const express = require("express");
 const { catalog, importConnector, pack, supported } = require("../lib/connectors");
+const { youtubeSource } = require("../lib/youtube");
 const { HttpError, invalid, notFound, requiredText, toSource, unwrap } = require("../lib/http");
 const router = express.Router();
 
@@ -30,6 +31,22 @@ router.post("/", async (req, res) => {
       connector_id: entry.id,
       ...(await importConnector(entry)),
     };
+  } else if (body.youtube) {
+    source = await youtubeSource(body.youtube);
+    const existing = unwrap(
+      await req.supabase
+        .from("sources")
+        .select("id")
+        .eq("job_id", req.job.id)
+        .eq("connector_id", source.connector_id)
+        .maybeSingle(),
+    );
+    if (existing)
+      throw new HttpError(
+        409,
+        "already_connected",
+        "This video is already a source in this project. Remove it first to import it again.",
+      );
   } else {
     const title = requiredText(body.title, "Folder name", 200);
     if (

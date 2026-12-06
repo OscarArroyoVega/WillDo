@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import Markdown from './Markdown.jsx';
 import Creator from './Creator.jsx';
+import SlideDeck from './SlideDeck.jsx';
 import { copyText, downloadFile } from './download.js';
+import { OutputIcon, PlusIcon } from './icons.jsx';
 import { ErrorMessage, secondaryButtonClass } from './ui.jsx';
 
-const marks = { executive: '◒', presentation: '▤', summary: '≋', email: '✉' };
+// Right column: the output types, the saved outputs, and the open output.
 export default function OutputPanel({
   api,
   projectId,
@@ -63,30 +65,26 @@ export default function OutputPanel({
     );
   }
   return (
-    <section className="studio panel" data-testid="output-box" aria-label="Outputs">
-      <div className="panel-title">
+    <section className="column column-outputs" data-testid="output-box" aria-label="Outputs">
+      <div className="column-title">
         <h2>Outputs</h2>
       </div>
-      <div className="panel-scroll">
+      <div className="column-body output-body">
         <div className="tile-grid">
           {types.map((type) => (
             <button
               key={type.id}
-              className={'tile tile-' + (marks[type.id] ? type.id : 'custom')}
+              className="tile"
               disabled={!message || !!busy}
               onClick={() => generate(type)}
             >
-              <span aria-hidden="true">{marks[type.id] || '◇'}</span>
-              <b>{type.title}</b>
+              <OutputIcon kind={type.id} />
+              <span>{type.title}</span>
             </button>
           ))}
-          <button
-            className="tile tile-add"
-            aria-label="Add output type"
-            onClick={() => setCreator(true)}
-          >
-            <span aria-hidden="true">+</span>
-            <b>New type</b>
+          <button className="tile tile-add" onClick={() => setCreator(true)}>
+            <PlusIcon size={22} stroke={1.5} />
+            <span>New output</span>
           </button>
         </div>
         {creator && (
@@ -129,13 +127,19 @@ export default function OutputPanel({
         )}
         {output && (
           <article className="artifact">
-            <h3>{output.title}</h3>
-            <Markdown
-              text={output.content}
-              citations={output.citations}
-              onReference={onReference}
-            />
-            <div className="mt-4 flex gap-2">
+            <p className="overline" data-testid="artifact-kind">
+              {output.title}
+            </p>
+            {output.title === 'Presentation' ? (
+              <SlideDeck output={output} onReference={onReference} />
+            ) : (
+              <Markdown
+                text={output.content}
+                citations={output.citations}
+                onReference={onReference}
+              />
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 className={secondaryButtonClass}
                 onClick={async () => {

@@ -77,8 +77,8 @@ export function parseMarkdown(text) {
 }
 
 const HEADING_CLASSES = {
-  1: 'text-xl font-semibold tracking-tight',
-  2: 'text-lg font-semibold tracking-tight',
+  1: 'text-[22px] leading-tight',
+  2: 'text-xl leading-tight',
   3: 'text-base font-semibold',
 };
 
@@ -105,7 +105,7 @@ export default function Markdown({ text, compact = false, citations = [], onRefe
               onReference(ref);
             }}
           >
-            {part}
+            {part.slice(1, -1)}
           </button>
         );
       return part;
@@ -115,14 +115,14 @@ export default function Markdown({ text, compact = false, citations = [], onRefe
   const gap = compact ? 'space-y-2' : 'space-y-3';
 
   return (
-    <div className={`${gap} break-words text-sm leading-relaxed`}>
+    <div className={`${gap} break-words text-[15px] leading-[1.6]`}>
       {blocks.map((block, index) => {
         if (block.type === 'heading') {
           if (compact) {
             // In the chat, headings are shown as bold lines. Real heading
             // elements are kept for the output box, where the answer is read.
             return (
-              <p key={index} className="font-semibold">
+              <p key={index} className="text-base font-semibold">
                 {renderInline(block.text)}
               </p>
             );
@@ -138,7 +138,7 @@ export default function Markdown({ text, compact = false, citations = [], onRefe
         }
         if (block.type === 'ul') {
           return (
-            <ul key={index} className="list-disc space-y-1 pl-5">
+            <ul key={index} className="list-disc space-y-1.5 pl-[22px]">
               {block.items.map((item, itemIndex) => (
                 <li key={itemIndex}>{renderInline(item)}</li>
               ))}
@@ -147,7 +147,7 @@ export default function Markdown({ text, compact = false, citations = [], onRefe
         }
         if (block.type === 'ol') {
           return (
-            <ol key={index} className="list-decimal space-y-1 pl-5">
+            <ol key={index} className="list-decimal space-y-1.5 pl-[22px]">
               {block.items.map((item, itemIndex) => (
                 <li key={itemIndex}>{renderInline(item)}</li>
               ))}
@@ -155,7 +155,7 @@ export default function Markdown({ text, compact = false, citations = [], onRefe
           );
         }
         if (block.type === 'rule') {
-          return <hr key={index} className="border-neutral-200" />;
+          return <hr key={index} className="border-[#111111]" />;
         }
         return <p key={index}>{renderInline(block.text)}</p>;
       })}

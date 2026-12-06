@@ -1,22 +1,19 @@
 // Small shared bits of UI used across the product screens.
+// The classes are defined in index.css.
 
-export const inputClass =
-  'w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
+export const inputClass = 'input';
 
-export const primaryButtonClass =
-  'rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50';
+// Black: the main action of a form (Send, Approve, Save).
+export const primaryButtonClass = 'btn btn-primary';
 
-export const secondaryButtonClass =
-  'rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-[#0a0a0a] hover:bg-neutral-50 disabled:opacity-50';
-
-export const dangerButtonClass =
-  'rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50';
+// White with a black line: every other button.
+export const secondaryButtonClass = 'btn';
 
 // Shows an error message from the API (or anywhere else) inline on the page.
 export function ErrorMessage({ message, testId }) {
   if (!message) return null;
   return (
-    <p role="alert" data-testid={testId} className="text-sm text-red-600">
+    <p role="alert" data-testid={testId} className="error-text">
       {message}
     </p>
   );

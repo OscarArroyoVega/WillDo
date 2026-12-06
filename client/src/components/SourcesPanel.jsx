@@ -1,10 +1,20 @@
 import { useState } from 'react';
 import ConnectionForm from './ConnectionForm.jsx';
-import { ErrorMessage, countLabel, primaryButtonClass } from './ui.jsx';
+import { ErrorMessage } from './ui.jsx';
 
-// Left panel: the job's sources, oldest first, plus the Add source form.
-export default function SourcesPanel({ catalog, project, onConnect, sources, formOpen, onOpenForm, onCloseForm, onAdd, onRemove }) {
+// Left column: "Add a source" first, then the project's sources, oldest first.
+// `onOpenText(source)` opens a window with the source's full text. It may throw.
+export default function SourcesPanel({
+  catalog,
+  project,
+  onConnect,
+  sources,
+  onAdd,
+  onRemove,
+  onOpenText,
+}) {
   const [removingId, setRemovingId] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
   const [error, setError] = useState('');
 
   async function handleRemove(source) {
@@ -18,71 +28,93 @@ export default function SourcesPanel({ catalog, project, onConnect, sources, for
     setRemovingId(null);
   }
 
+  async function handleOpen(source) {
+    setError('');
+    setOpeningId(source.id);
+    try {
+      await onOpenText(source);
+    } catch (err) {
+      setError(err.message);
+    }
+    setOpeningId(null);
+  }
+
   return (
-    <section
-      data-testid="sources-panel"
-      className="flex min-h-0 flex-col rounded-xl border border-neutral-200 bg-white"
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-neutral-200 px-4 py-3">
-        <h2 className="text-sm font-semibold">
-          Sources <span className="font-normal text-neutral-500">({sources.length} of 10)</span>
-        </h2>
-        <button
-          type="button"
-          data-testid="add-source-button"
-          onClick={onOpenForm}
-          className={primaryButtonClass}
-        >
-          Add source
-        </button>
+    <section data-testid="sources-panel" aria-label="Sources" className="column column-sources">
+      <div className="column-title">
+        <h2>Sources</h2>
+        <span className="column-count" data-testid="source-count">
+          {sources.length} of 10
+        </span>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-        {formOpen && <ConnectionForm catalog={catalog} project={project} onConnect={onConnect} onSave={onAdd} onCancel={onCloseForm} />}
+      <div className="column-body">
+        <div className="add-source">
+          <span className="overline" id="add-source-label">
+            Add a source
+          </span>
+          <ConnectionForm catalog={catalog} project={project} onConnect={onConnect} onSave={onAdd} />
+        </div>
 
-        <ErrorMessage message={error} />
+        {error && (
+          <div className="source-note">
+            <ErrorMessage message={error} />
+          </div>
+        )}
 
-        {sources.length === 0 && !formOpen && (
-          <p className="px-1 py-2 text-sm text-neutral-500">
+        {sources.length === 0 && (
+          <p className="source-note">
             Add documents or connect a database to start working with this project.
           </p>
         )}
 
         {sources.length > 0 && (
-          <ol className="space-y-2">
-            {sources.map((source) => (
-              <li
-                key={source.id}
-                data-testid="source-item"
-                className="rounded-lg border border-neutral-200 p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="break-words text-sm font-medium">
-                      <small className="source-kind">{source.kind}</small>
-                      <span data-testid="source-title">{source.title}</span>
-                    </div>
-                    <div data-testid="source-size" className="mt-0.5 text-xs text-neutral-500">
-                      {countLabel(source.char_count, 'character', 'characters')}
-                    </div>
+          <ol>
+            {sources.map((source) => {
+              const video = source.kind === 'youtube';
+              return (
+                <li key={source.id} data-testid="source-item" className="source-item">
+                  <div className="source-head">
+                    <span className="source-kind">{source.kind}</span>
+                    <button
+                      type="button"
+                      data-testid="remove-source-button"
+                      disabled={removingId === source.id}
+                      onClick={() => handleRemove(source)}
+                      className="text-link shrink-0"
+                    >
+                      Remove
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    data-testid="remove-source-button"
-                    disabled={removingId === source.id}
-                    onClick={() => handleRemove(source)}
-                    className="shrink-0 text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
-                  >
-                    Remove
-                  </button>
-                </div>
-                {source.preview && (
-                  <p className="mt-2 line-clamp-3 break-words text-xs text-neutral-500">
-                    {source.preview}
-                  </p>
-                )}
-              </li>
-            ))}
+                  <div data-testid="source-title" className="source-title">
+                    {source.title}
+                  </div>
+                  <div className="source-actions">
+                    {source.url && (
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-testid="source-link"
+                        className="text-link"
+                      >
+                        Open video
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      data-testid="source-text-button"
+                      aria-haspopup="dialog"
+                      disabled={openingId === source.id}
+                      onClick={() => handleOpen(source)}
+                      className="text-link"
+                    >
+                      {openingId === source.id ? 'Opening…' : video ? 'Transcript' : 'Show text'}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>

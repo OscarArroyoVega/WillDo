@@ -38,6 +38,9 @@ function copyRootEnvIfNeeded() {
 function loadEnv(requiredKeys = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"]) {
   copyRootEnvIfNeeded();
   dotenv.config({ path: SERVER_ENV, quiet: true });
+  // Values that server/.env does not have are taken from the .env at the
+  // project root, if there is one. server/.env always wins.
+  if (fs.existsSync(ROOT_ENV)) dotenv.config({ path: ROOT_ENV, quiet: true });
 
   const missing = requiredKeys.filter((key) => !process.env[key]);
   if (missing.length > 0) {

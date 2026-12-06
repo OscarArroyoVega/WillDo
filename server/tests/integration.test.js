@@ -145,7 +145,7 @@ function checkMessage(message, role) {
     equal(message.citations, [], "user citations");
   } else {
     equal(message.output_style, null, "chat format");
-    equal(message.engine, "openrouter", "assistant engine");
+    equal(message.engine, "anthropic", "assistant engine");
     for (const citation of message.citations) {
       sameKeys(citation, ["source_id", "title","number","start","end","locator","excerpt"], "citation");
     }
@@ -202,10 +202,10 @@ async function run() {
 
     console.log("Health and auth");
 
-    await test("GET /health is public and reports OpenRouter", async () => {
+    await test("GET /health is public and reports Anthropic", async () => {
       const response = await call("GET", "/health");
       equal(response.status, 200, "status");
-      equal(response.json, { status: "ok", engine: "openrouter" }, "body");
+      equal(response.json, { status: "ok", engine: "anthropic" }, "body");
     });
 
     await test("GET /jobs with no token returns 401 unauthorized", async () => {
@@ -456,9 +456,9 @@ async function run() {
       equal(answer.content,"The approved sources do not cover this question.","insufficient evidence");
       equal(answer.citations,[],"citations");
     });
-    await test("Generate a saved executive summary from the selected conversation", async () => {
+    await test("Generate a saved summary from the selected conversation", async () => {
       const answer = await ask(QUESTION_BOTH);
-      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"executive"}});
+      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"summary"}});
       equal(response.status,201,"status");
       equal(response.json.message_id,answer.id,"selected answer");
       assert(response.json.citations.length > 0,"missing evidence");
