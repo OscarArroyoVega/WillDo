@@ -15,10 +15,10 @@ The prompt gives you a diff, or a list of changed files, and one or two lines on
 1. `CLAUDE.md` at the repository root.
 2. The `CLAUDE.md` of every component the change touches: `frontend/CLAUDE.md`, `gateway/CLAUDE.md`.
 3. The spec that covers the changed behaviour:
-   - `specs/workspace.md` for the API, data ownership and retrieval.
-   - `specs/connections.md` for source imports.
-   - `specs/design.md` for anything the user sees.
-   - `specs/prd.md` for the product loop and release acceptance.
+   - `specs/workspace.md` for the API, data ownership and retrieval, until it is translated into `openspec/specs/`.
+   - `specs/connections.md` for source imports, until it is translated into `openspec/specs/`.
+   - `docs/specs/design.md` for anything the user sees.
+   - `docs/specs/prd.md` for the product loop and release acceptance.
    - `openspec/specs/` for layout rules and any capability spec that exists there.
 4. `docs/adr/` for recorded exceptions. Something an ADR allows is not a finding.
 

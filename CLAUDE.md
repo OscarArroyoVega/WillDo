@@ -10,9 +10,9 @@ It grew from the Sprint Zero Jobbook build, kept on the `jobbook-mvp` branch. Ex
 | --- | --- |
 | `frontend/` | The web app: React and Vite, in JavaScript. |
 | `gateway/` | The API: Express, with Supabase Auth and Postgres. Today it also holds the business logic and the model calls. |
-| `specs/` | Project specs: PRD, design, connections, workspace. Read these before changing behaviour. |
-| `docs/` | General documentation: `adr/` for decision records, `archive/` for the historical Sprint Zero files. Not a source of requirements. |
-| `openspec/` | `specs/` holds OpenSpec-format specs of current system behaviour. `changes/` holds proposals in progress. Do not mix with `specs/`. |
+| `docs/` | `specs/` holds the prose project specs: PRD and design. Read them before changing behaviour. `adr/` holds decision records. `archive/` holds the historical Sprint Zero files and is not a source of requirements. |
+| `specs/` | Temporary. Holds `connections.md` and `workspace.md` until each is translated into an OpenSpec spec, one at a time. Read them before changing behaviour. Add nothing here. |
+| `openspec/` | `specs/` holds OpenSpec-format specs of current system behaviour. `changes/` holds proposals in progress. Prose specs do not go here. |
 | `.claude/` | The Claude Code harness: shared settings, subagents and skills. See "Harness" below. |
 | `.agents/` | A second copy of the OpenSpec skills, written by `openspec init`. Generated. Do not edit by hand. |
 

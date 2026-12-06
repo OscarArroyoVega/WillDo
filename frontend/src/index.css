@@ -2,7 +2,7 @@
 
 /* The M07 design: black ink on white, one pale yellow for the chat column,
    1px black rules and square corners. Sizes and colours come from
-   specs/WillDo-M07-reference.html. */
+   docs/specs/WillDo-M07-reference.html. */
 
 @theme {
   --font-sans: 'Instrument Sans', system-ui, sans-serif;

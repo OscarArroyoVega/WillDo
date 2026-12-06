@@ -1,4 +1,4 @@
-// Line icons from the M07 design (specs/WillDo-M07-reference.html).
+// Line icons from the M07 design (docs/specs/WillDo-M07-reference.html).
 // They are decoration: the button or tile they sit in carries the label.
 
 function Icon({ size, stroke, children }) {
