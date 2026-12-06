@@ -1,5 +1,5 @@
 // Small helpers shared by every route file: errors, input checks, and the
-// exact JSON shapes from docs/api-contract.md.
+// exact JSON shapes from docs/archive/api-contract.md.
 
 // An error that the error handler in index.js turns into
 // { "error": code, "message": message } with the given status.

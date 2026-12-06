@@ -1,4 +1,4 @@
-// The four fixed output styles from docs/api-contract.md.
+// The four fixed output styles from docs/archive/api-contract.md.
 
 const OUTPUT_STYLES = {
   summary: {

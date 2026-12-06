@@ -99,7 +99,7 @@ async function signIn(email, password) {
   return data.session.access_token;
 }
 
-// --- Shape checks from docs/api-contract.md ----------------------------------
+// --- Shape checks from docs/archive/api-contract.md ----------------------------------
 
 const JOB_FIELDS = ["id", "title", "output_style", "source_count", "created_at", "updated_at"];
 const SOURCE_LIST_FIELDS = ["id", "job_id", "title", "kind", "file_name", "char_count", "preview", "created_at"];
