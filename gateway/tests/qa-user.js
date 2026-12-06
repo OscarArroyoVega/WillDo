@@ -6,7 +6,7 @@
 //   node tests/qa-user.js sweep           delete demo-user jobs whose title starts "QA check"
 //   node tests/qa-user.js list            show the titles of every job, per user
 //
-// Uses the secret key from server/.env. It never prints keys.
+// Uses the secret key from gateway/.env. It never prints keys.
 
 require("../env").loadEnv(["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]);
 

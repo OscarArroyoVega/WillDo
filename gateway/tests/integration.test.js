@@ -1,5 +1,5 @@
 // API integration tests for the Jobbook core loop.
-// Run from server/ with the backend already running on port 3101:
+// Run from gateway/ with the backend already running on port 3101:
 //
 //   node tests/integration.test.js
 //

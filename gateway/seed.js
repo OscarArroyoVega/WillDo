@@ -1,5 +1,5 @@
 // Creates the tables, a demo user, and sample data.
-// Run with `node seed.js` (from server/) or `node server/seed.js` (from the project root).
+// Run with `node seed.js` (from gateway/) or `node gateway/seed.js` (from the project root).
 // Safe to run more than once.
 
 require("./env").loadEnv([

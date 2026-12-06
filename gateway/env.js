@@ -1,5 +1,5 @@
-// Loads server/.env before anything else runs.
-// If server/.env is missing, it is copied from the .env at the project root.
+// Loads gateway/.env before anything else runs.
+// If gateway/.env is missing, it is copied from the .env at the project root.
 // The server never starts with missing credentials.
 
 const fs = require("fs");
@@ -24,13 +24,13 @@ function copyRootEnvIfNeeded() {
     const hasAllKeys = SUPABASE_KEYS.every((key) => rootValues[key]);
     if (hasAllKeys) {
       fs.copyFileSync(ROOT_ENV, SERVER_ENV);
-      console.log("Copied the project root .env to server/.env.");
+      console.log("Copied the project root .env to gateway/.env.");
       return;
     }
   }
 
   fail(
-    "ERROR: server/.env is missing. Copy .env.example to server/.env and fill in your Supabase credentials."
+    "ERROR: gateway/.env is missing. Copy .env.example to gateway/.env and fill in your Supabase credentials."
   );
 }
 
@@ -38,13 +38,13 @@ function copyRootEnvIfNeeded() {
 function loadEnv(requiredKeys = ["SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"]) {
   copyRootEnvIfNeeded();
   dotenv.config({ path: SERVER_ENV, quiet: true });
-  // Values that server/.env does not have are taken from the .env at the
-  // project root, if there is one. server/.env always wins.
+  // Values that gateway/.env does not have are taken from the .env at the
+  // project root, if there is one. gateway/.env always wins.
   if (fs.existsSync(ROOT_ENV)) dotenv.config({ path: ROOT_ENV, quiet: true });
 
   const missing = requiredKeys.filter((key) => !process.env[key]);
   if (missing.length > 0) {
-    fail(`ERROR: server/.env is missing a value for: ${missing.join(", ")}. See server/.env.example.`);
+    fail(`ERROR: gateway/.env is missing a value for: ${missing.join(", ")}. See gateway/.env.example.`);
   }
 }
 

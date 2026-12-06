@@ -14,7 +14,7 @@ async function migrate() {
   if (!process.env.DATABASE_URL) {
     console.error(
       [
-        "ERROR: DATABASE_URL is not set in server/.env.",
+        "ERROR: DATABASE_URL is not set in gateway/.env.",
         "Find it in the Supabase Dashboard → Settings → Database → Connection string → URI",
         "(Session mode, port 5432). It looks like:",
         "postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres",
