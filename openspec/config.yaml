@@ -1,0 +1,41 @@
+schema: spec-driven
+
+context: |
+  WillDo is a private project workspace: approved sources, cited chat, saved outputs.
+  Code today: frontend/ (React, Vite, JavaScript) and gateway/ (Express, Supabase Auth, Postgres).
+  The project specs (PRD, design, connections, workspace) are prose in specs/ and stay there.
+  Do not copy them into openspec/specs/. A capability gets its spec here when the first change touches it.
+  Layout rules are in openspec/specs/repo-structure/spec.md. Exceptions to them are in docs/adr/.
+  Existing job IDs, URLs and saved answers must keep working. Local ports 3101 and 5174 are fixed.
+  Write every artifact in plain English.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

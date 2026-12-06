@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Edit(**/.env)",
+      "Edit(**/.env.local)",
+      "Edit(**/.env.*.local)",
+      "Read(**/connectors.local.json)",
+      "Edit(**/connectors.local.json)",
+      "Edit(/gateway/migrations/001_init.sql)",
+      "Edit(/gateway/migrations/002_workspace.sql)",
+      "Edit(/gateway/migrations/003_youtube.sql)",
+      "Edit(/gateway/migrations/004_anthropic.sql)",
+      "Edit(/gateway/migrations/005_chat_settings.sql)",
+      "Edit(/gateway/migrations/006_chunking_options.sql)",
+      "Edit(/docs/archive/**)"
+    ]
+  }
+}
