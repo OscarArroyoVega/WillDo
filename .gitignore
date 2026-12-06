@@ -16,10 +16,11 @@ out/
 .env.test.local
 .env.production.local
 
-# Claude Code local settings
-# Keep .claude/commands and .claude/agents committed — only ignore local overrides
+# Claude Code personal files
+# .claude/settings.json, .claude/agents and .claude/skills are shared and committed.
+# Only the personal overrides are ignored.
 .claude/settings.local.json
-.claude/settings.json
+CLAUDE.local.md
 
 # Supabase local dev
 # Sprint Zero users bring their own hosted Supabase project.
