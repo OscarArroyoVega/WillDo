@@ -2,8 +2,6 @@
 
 The WillDo web app. React 19 with Vite and Tailwind CSS, written in JavaScript (`.jsx`). Sign-in happens in the browser through Supabase. Everything else goes through the API in `../gateway/`.
 
-It is JavaScript, not TypeScript. That is a recorded exception to the layout spec (see `../docs/adr/0001-repo-structure.md`).
-
 ## Commands
 
 Run these from `frontend/`.

@@ -33,7 +33,7 @@ The repository SHALL use the top-level layout below and SHALL NOT contain other 
 │   ├── specs/<capability>/spec.md   # living specs: what is true now
 │   └── changes/<change>/            # proposals in progress
 ├── contracts/                   # OpenAPI and event schemas
-├── frontend/                    # TypeScript web UI
+├── frontend/                    # web UI (JavaScript or TypeScript)
 ├── gateway/                     # Node.js + Express API layer
 ├── services/<service>/          # backend services
 ├── packages/                    # shared libraries: ts/ and py/
@@ -88,7 +88,7 @@ services/<service>/
 - **THEN** it starts without requiring code from another service's directory
 
 ### Requirement: Layers and dependencies
-`frontend/` and `gateway/` SHALL be TypeScript. Services SHALL be Python unless an ADR says otherwise. Dependencies SHALL point one way: `frontend` → `gateway` → `services` → `packages`. A service SHALL NOT import code from another service. The gateway SHALL handle authentication, routing, rate limiting and streaming only, and SHALL NOT contain business logic or call a model.
+`frontend/` and `gateway/` SHALL be JavaScript or TypeScript. Services SHALL be Python unless an ADR says otherwise. Dependencies SHALL point one way: `frontend` → `gateway` → `services` → `packages`. A service SHALL NOT import code from another service. The gateway SHALL handle authentication, routing, rate limiting and streaming only, and SHALL NOT contain business logic or call a model.
 
 #### Scenario: Two services need the same helper
 - **WHEN** a second service needs code that exists inside another service

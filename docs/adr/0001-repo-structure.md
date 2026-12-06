@@ -7,7 +7,7 @@
 
 WillDo grew from a generated starter build with two folders, `client/` and `server/`, plus the generator's own tooling. There was one instruction file and no shared harness settings. Sessions had no guardrails and no agreed place for specs, decisions or contracts.
 
-The layout rules are now written down in the repo-structure spec (`openspec/specs/repo-structure/spec.md`). That spec describes a TypeScript frontend, a thin TypeScript gateway and Python services. The code today is a JavaScript React app and one JavaScript Express API that does everything.
+The layout rules are now written down in the repo-structure spec (`openspec/specs/repo-structure/spec.md`). That spec describes a frontend, a thin gateway and Python services. The code today is a React app and one Express API that does everything, both in JavaScript.
 
 ## Decision
 
@@ -28,19 +28,18 @@ Each of these stays until the follow-up named with it is done.
 
 1. **`specs/` is a top-level folder that the layout does not list.** It holds the project specs: PRD, design, connections and workspace. The owner decided to keep it. `docs/` is general documentation and is not a source of requirements. `openspec/specs/` holds OpenSpec-format specs of current behaviour. The three are not mixed. Follow-up: add `specs/` to the layout in the spec.
 2. **There is no `contracts/` folder.** No machine-readable contract exists yet. The API description is `specs/workspace.md`. "Contracts first" is a deferred goal, not an active rule. It starts when an OpenAPI file and type generation exist. `contracts/` is created together with that first file, and `make gen` with it.
-3. **`frontend/` is JavaScript, not TypeScript.** Follow-up: convert it.
-4. **`gateway/` is JavaScript, not TypeScript.** Follow-up: convert it.
-5. **`gateway/` holds business logic and calls models.** The spec allows it authentication, routing, rate limiting and streaming only. The logic is in `gateway/lib/` (`answerEngine.js`, `chunking.js`, `connectors.js`, `youtube.js`, `youtubeCaptions.js`, `claude.js`, `openrouter.js`). Follow-up: move it into a service.
-6. **There is no `services/` folder.** No service exists, so none of the service shape applies yet: no `agentic/`, no prompts as files (prompts are inline strings, for example `rules` in `gateway/lib/answerEngine.js`), and no `evals/`.
-7. **There is no `docker-compose.yml` and no `Dockerfile`.** The project has never been containerised.
-8. **The `Makefile` has no `lint` and no `gen` target.** No linter is configured, and there is nothing to generate from.
-9. **There are no hooks.** The only hook planned was format-on-edit, and no formatter is configured.
-10. **`.agents/` is a top-level folder that the layout does not list.** `openspec init` writes a second copy of its skills there. The spec says generated files stay where the tool puts them, so it stays.
+3. **`gateway/` holds business logic and calls models.** The spec allows it authentication, routing, rate limiting and streaming only. The logic is in `gateway/lib/` (`answerEngine.js`, `chunking.js`, `connectors.js`, `youtube.js`, `youtubeCaptions.js`, `claude.js`, `openrouter.js`). Follow-up: move it into a service.
+4. **There is no `services/` folder.** No service exists, so none of the service shape applies yet: no `agentic/`, no prompts as files (prompts are inline strings, for example `rules` in `gateway/lib/answerEngine.js`), and no `evals/`.
+5. **There is no `docker-compose.yml` and no `Dockerfile`.** The project has never been containerised.
+6. **The `Makefile` has no `lint` and no `gen` target.** No linter is configured, and there is nothing to generate from.
+7. **There are no hooks.** The only hook planned was format-on-edit, and no formatter is configured.
+8. **`.agents/` is a top-level folder that the layout does not list.** `openspec init` writes a second copy of its skills there. The spec says generated files stay where the tool puts them, so it stays.
 
 `packages/`, `infra/`, `scripts/` and the top-level `tests/` do not exist either. That follows the spec: a directory exists only when it holds real content.
 
 ## Consequences
 
+- The spec first said `frontend/` and `gateway/` must be TypeScript. The owner changed it on 2026-12-06 to "JavaScript or TypeScript", because there is no plan to convert. So the language of the two components is not an exception.
 - Old paths in notes, bookmarks or open pull requests (`server/…`, `client/…`, `specs/archive/…`) need updating.
 - The package names `willdo-server` and `willdo-client` were left as they are, to keep the lock files unchanged.
 - The comment at the top of `gateway/migrations/001_init.sql` still names `docs/api-contract.md`. Applied migrations are not edited. The file it means is `docs/archive/api-contract.md`.
