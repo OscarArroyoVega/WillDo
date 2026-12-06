@@ -10,8 +10,7 @@ It grew from the Sprint Zero Jobbook build, kept on the `jobbook-mvp` branch. Ex
 | --- | --- |
 | `frontend/` | The web app: React and Vite, in JavaScript. |
 | `gateway/` | The API: Express, with Supabase Auth and Postgres. Today it also holds the business logic and the model calls. |
-| `docs/` | `specs/` holds the prose project specs: PRD and design. Read them before changing behaviour. `adr/` holds decision records. `archive/` holds the historical Sprint Zero files and is not a source of requirements. |
-| `specs/` | Temporary. Holds `connections.md` and `workspace.md` until each is translated into an OpenSpec spec, one at a time. Read them before changing behaviour. Add nothing here. |
+| `docs/` | `specs/` holds the prose project specs: PRD, design, connections, workspace. Read them before changing behaviour. `adr/` holds decision records. `archive/` holds the historical Sprint Zero files and is not a source of requirements. |
 | `openspec/` | `specs/` holds OpenSpec-format specs of current system behaviour. `changes/` holds proposals in progress. Prose specs do not go here. |
 | `.claude/` | The Claude Code harness: shared settings, subagents and skills. See "Harness" below. |
 | `.agents/` | A second copy of the OpenSpec skills, written by `openspec init`. Generated. Do not edit by hand. |
@@ -41,7 +40,7 @@ There is no `make lint` and no `make gen` yet.
 - Dependencies point one way: `frontend` → `gateway` → `services` → `packages`. The frontend reaches the backend only through the gateway's HTTP API. A service never imports from another service.
 - Keep the React and Vite frontend, the Express API, Supabase Auth and the Postgres ownership model.
 - User-facing language is "project". Keep `jobs` in the database, in API paths and in code, for compatibility.
-- The API description is `specs/workspace.md`. When a request or response changes, change that file in the same change.
+- The API description is `docs/specs/workspace.md`. When a request or response changes, change that file in the same change.
 - "Contracts first" is a deferred goal, not an active rule. It starts when an OpenAPI file and type generation exist. Create `contracts/` only together with that first machine-readable contract.
 - Only a project owner's approval in Sources can start a connection import. Loading the catalog must never fetch the underlying content.
 - Treat chat as research. Generate a separate saved output only when the user chooses a tile. Keep templates editable before saving. Show citations in both the chat and the saved output.
@@ -53,6 +52,8 @@ There is no `make lint` and no `make gen` yet.
 ## How work starts
 
 A non-trivial change starts as an OpenSpec change under `openspec/changes/`, with a proposal, tasks and spec deltas, before any code is written. Start one with `/openspec-propose`. Check the specs with `openspec validate --all`, run from the repository root. A change that alters behaviour updates the affected spec in the same commit or pull request. Hotfixes and small fixes that do not change specified behaviour can skip this.
+
+OpenSpec specs grow one change at a time. Write requirements only for the behaviour a change touches. Do not convert the prose specs in `docs/specs/` in bulk; use them as background when writing a change.
 
 ## Harness
 

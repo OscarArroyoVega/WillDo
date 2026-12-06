@@ -2,7 +2,7 @@
 
 A private project workspace for asking questions of approved sources and turning cited answers into documents. Sources, Chat and Outputs sit side by side. The output studio offers PowerPoint slide decks, summaries, email drafts, and custom formats created from a brief.
 
-[Product requirements](docs/specs/prd.md) · [Workspace and API](specs/workspace.md) · [Source setup](specs/connections.md) · [Design](docs/specs/design.md) · [Claude instructions](CLAUDE.md)
+[Product requirements](docs/specs/prd.md) · [Workspace and API](docs/specs/workspace.md) · [Source setup](docs/specs/connections.md) · [Design](docs/specs/design.md) · [Claude instructions](CLAUDE.md)
 
 ## Run locally
 
@@ -14,7 +14,7 @@ npm ci
 cp .env.example .env
 ```
 
-In `gateway/.env`, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the migration connection `DATABASE_URL`. Set `ANTHROPIC_API_KEY` to your own Anthropic key. Every AI call goes to Anthropic's Claude. The model defaults to `claude-opus-5-5`; set `ANTHROPIC_MODEL` to choose another, or select separate models using `ANTHROPIC_CHAT_MODEL`, `ANTHROPIC_OUTPUT_MODEL` and `ANTHROPIC_CREATOR_MODEL`. Register remote or database sources using the [connection guide](specs/connections.md). Paste, upload and local folders work without a catalog.
+In `gateway/.env`, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the migration connection `DATABASE_URL`. Set `ANTHROPIC_API_KEY` to your own Anthropic key. Every AI call goes to Anthropic's Claude. The model defaults to `claude-opus-5-5`; set `ANTHROPIC_MODEL` to choose another, or select separate models using `ANTHROPIC_CHAT_MODEL`, `ANTHROPIC_OUTPUT_MODEL` and `ANTHROPIC_CREATOR_MODEL`. Register remote or database sources using the [connection guide](docs/specs/connections.md). Paste, upload and local folders work without a catalog.
 
 ```sh
 npm run migrate

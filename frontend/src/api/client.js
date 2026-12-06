@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useSession } from '../auth/SessionProvider.jsx';
 
 // Every backend call in the app goes through this file.
-// Paths and bodies match specs/workspace.md exactly.
+// Paths and bodies match docs/specs/workspace.md exactly.
 const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3101/api').replace(/\/$/,'');
 
 export class ApiError extends Error {

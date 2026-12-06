@@ -3,9 +3,8 @@ schema: spec-driven
 context: |
   WillDo is a private project workspace: approved sources, cited chat, saved outputs.
   Code today: frontend/ (React, Vite, JavaScript) and gateway/ (Express, Supabase Auth, Postgres).
-  The PRD and the design spec are prose in docs/specs/ and stay prose.
-  specs/connections.md and specs/workspace.md are being translated into openspec/specs/, one at a time.
-  When a capability is translated, the matching prose is deleted in the same change, so nothing is described twice.
+  Prose specs (PRD, design, connections, workspace) are in docs/specs/. Use them as background.
+  Do not convert them in bulk. Write requirements only for the behaviour a change touches.
   Layout rules are in openspec/specs/repo-structure/spec.md. Exceptions to them are in docs/adr/.
   Existing job IDs, URLs and saved answers must keep working. Local ports 3101 and 5174 are fixed.
   Write every artifact in plain English.

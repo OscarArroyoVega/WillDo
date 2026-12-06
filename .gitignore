@@ -72,5 +72,5 @@ tmp/
 plan.md
 .notes/
 
-# Private connector catalog (see specs/connections.md)
+# Private connector catalog (see docs/specs/connections.md)
 connectors.local.json

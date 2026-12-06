@@ -1,6 +1,6 @@
 # gateway
 
-The WillDo API. Express 5 on Node.js, written in CommonJS JavaScript. It checks the Supabase sign-in token, loads the project, and serves sources, connections, chat, the output studio and export under `/api/jobs/:jobId`. The API description is `../specs/workspace.md`.
+The WillDo API. Express 5 on Node.js, written in CommonJS JavaScript. It checks the Supabase sign-in token, loads the project, and serves sources, connections, chat, the output studio and export under `/api/jobs/:jobId`. The API description is `../docs/specs/workspace.md`.
 
 Today this component also holds the business logic and the model calls. That is a recorded exception to the layout spec (see `../docs/adr/0001-repo-structure.md`). Do not add more of either here without checking that record first.
 
@@ -44,5 +44,5 @@ There is no build step, no linter and no formatter.
 - If `gateway/.env` is missing and the root `.env` has the Supabase keys, `env.js` copies the root file to `gateway/.env` at startup.
 - The API only accepts browser requests from `http://localhost:5174` unless `CLIENT_ORIGIN` is set.
 - The port is the constant `PORT` in `index.js`. It is not read from the environment.
-- The YouTube caption fetch in `lib/youtubeCaptions.js` is unofficial and can stop working without notice. It is kept in its own file so it can be replaced. See `../specs/connections.md`.
+- The YouTube caption fetch in `lib/youtubeCaptions.js` is unofficial and can stop working without notice. It is kept in its own file so it can be replaced. See `../docs/specs/connections.md`.
 - The package is still named `willdo-server` in `package.json`.
