@@ -4,9 +4,9 @@ The browser lists only the configured entries assigned to the signed-in Supabase
 
 | Source | Where it can live | Scope and evidence locator |
 | --- | --- | --- |
-| Paste / single file | Browser | Named text source or .txt/.md file. Each reference records character offsets. |
+| Paste / single file | Browser | Named text source or .txt/.md file, up to 50,000 characters. Each reference records character offsets. |
 | YouTube video | YouTube, fetched by the API host | One public video's captions, fetched from its link. Only the transcript text is saved. Transcript timestamp ("Transcript at 12:34") and exact passage. |
-| Device folder | Browser | The selected folder and descendants. Only .txt, .md and .csv files are read after approval. Relative file path and exact passage. |
+| Device folder | Browser | The selected folder and descendants. Only .txt, .md and .csv files are read after approval. Hidden files and folders are skipped. Relative file path and exact passage. |
 | Folder connection | API host, read-only cloud or network mount | The configured directory tree. Only .txt, .md and .csv files are read. Hidden entries and symlinks are skipped. Relative path and passage. |
 | S3 | Cloud | Bucket and prefix, using the API host's AWS credentials. Only .txt, .md and .csv objects are read. Key and passage. Give its role ListBucket on the prefix and GetObject on matching objects. |
 | SQLite | Local or mounted on API host | Read-only database file, configured table, key and columns. Table / key and row text. |
@@ -22,7 +22,7 @@ The user pastes the video link and chooses **Approve source**. The server accept
 
 The fetch is unofficial. YouTube offers no public service for reading another channel's captions, so the server asks YouTube's player service the way its Android app does, which is the method open-source transcript tools use. This is outside YouTube's terms for automated access, it can stop working without notice, and YouTube often refuses it from cloud servers. It was verified from a home network only. The code is in `gateway/lib/youtubeCaptions.js`, on its own, so it can be replaced by a paid transcript service.
 
-When the fetch fails, the form shows the reason and offers a transcript box. The user can paste the transcript copied from YouTube's **Show transcript** panel or from a subtitle file. In that case nothing is fetched except the video's title, which comes from YouTube's public embed service (oEmbed). A video without captions, a private or age-restricted video, and a link YouTube does not recognise are all refused with a clear message, and nothing is saved.
+When the fetch fails, the form shows the reason and offers a transcript box. The user can paste the transcript copied from YouTube's **Show transcript** panel or from a subtitle file. In that case nothing is fetched except the video's title, which comes from YouTube's public embed service (oEmbed). A pasted transcript without timestamps is cited by part number ("Transcript part 3") instead of by time. A video without captions, a private or age-restricted video, and a link YouTube does not recognise are all refused with a clear message, and nothing is saved.
 
 A video can be added once per project. To refresh its transcript, remove the source and add it again.
 
@@ -43,4 +43,4 @@ For a laptop-only database, run the API where it can read the file or reach Post
 
 ## Snapshot limits
 
-Each connection counts as one of ten sources per project. A snapshot holds up to 100 supported files or rows and 240,000 UTF-8 bytes including separators. Oversized scopes fail visibly. The folder walker also bounds traversal to 3,000 entries. A YouTube transcript is cut into at most 100 timestamped sections, so only the 240,000-byte limit applies to it. Re-approving an existing catalog entry reuses the saved source. For a fresh snapshot, remove it and approve it again. Past chat and output references keep their saved excerpts.
+Each connection counts as one of ten sources per project. A snapshot holds up to 100 supported files or rows and 240,000 UTF-8 bytes including separators. Oversized scopes fail visibly, and so does a scope with no readable text. Pasted text and single files are not counted this way: each holds up to 50,000 characters. The folder walker also bounds traversal to 3,000 entries. A YouTube transcript is cut into at most 100 timestamped sections, so only the 240,000-byte limit applies to it. Re-approving an existing catalog entry reuses the saved source. For a fresh snapshot, remove it and approve it again. Past chat and output references keep their saved excerpts.
