@@ -1,6 +1,6 @@
 # Working on WillDo
 
-WillDo turns project evidence into cited conversation and reusable documents. Read [PRD](prd.md), [workspace contract](workspace.md), [source connections](connections.md), and [design](design.md) before changing a workflow.
+WillDo turns project evidence into cited conversation and reusable documents. Read [PRD](specs/prd.md), [workspace contract](specs/workspace.md), [source connections](specs/connections.md), and [design](specs/design.md) before changing a workflow.
 
 - The product baseline is the Sprint Zero build on `jobbook-mvp`. Keep the React/Vite client, Express API, Supabase Auth and Postgres ownership model. Existing job IDs, URLs and saved answers must continue to work.
 - User-facing language is “project.” Keep `jobs` in persistence and API paths for compatibility. Add idempotent migrations in `server/migrations`; run them in filename order. Use the user's token in data routes.

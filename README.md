@@ -2,7 +2,7 @@
 
 A private project workspace for asking questions of approved sources and turning cited answers into documents. Sources, Chat and Outputs sit side by side. The output studio offers PowerPoint slide decks, summaries, email drafts, and custom formats created from a brief.
 
-[Product requirements](specs/prd.md) · [Workspace and API](specs/workspace.md) · [Source setup](specs/connections.md) · [Design](specs/design.md) · [Claude instructions](specs/CLAUDE.md)
+[Product requirements](specs/prd.md) · [Workspace and API](specs/workspace.md) · [Source setup](specs/connections.md) · [Design](specs/design.md) · [Claude instructions](CLAUDE.md)
 
 ## Run locally
 
