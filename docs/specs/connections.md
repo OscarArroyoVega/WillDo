@@ -7,8 +7,8 @@ The browser lists only the configured entries assigned to the signed-in Supabase
 | Paste / single file | Browser | Named text source or .txt/.md file. Each reference records character offsets. |
 | YouTube video | YouTube, fetched by the API host | One public video's captions, fetched from its link. Only the transcript text is saved. Transcript timestamp ("Transcript at 12:34") and exact passage. |
 | Device folder | Browser | The selected folder and descendants. Only .txt, .md and .csv files are read after approval. Relative file path and exact passage. |
-| Folder connection | API host, read-only cloud or network mount | The configured directory tree. Hidden entries and symlinks are skipped. Relative path and passage. |
-| S3 | Cloud | Bucket and prefix, using the API host's AWS credentials. Key and passage. Give its role ListBucket on the prefix and GetObject on matching objects. |
+| Folder connection | API host, read-only cloud or network mount | The configured directory tree. Only .txt, .md and .csv files are read. Hidden entries and symlinks are skipped. Relative path and passage. |
+| S3 | Cloud | Bucket and prefix, using the API host's AWS credentials. Only .txt, .md and .csv objects are read. Key and passage. Give its role ListBucket on the prefix and GetObject on matching objects. |
 | SQLite | Local or mounted on API host | Read-only database file, configured table, key and columns. Table / key and row text. |
 | PostgreSQL | Local, cloud or server reachable by API | Configured schema, table/view, key and columns. Read-only transaction, connection and statement timeouts. Table / key and row text. |
 
