@@ -72,7 +72,7 @@ How it chooses:
 
 1. Cut every source into passages of up to 1,000 characters, with no overlap. Keep them in reading order: sources in the order they were added, then from the start of each source to its end.
 2. If there are at most 60 passages, use all of them. The whole text is read.
-3. Otherwise share out the 60 places between the sources in proportion to their length, with at least one place each. If "at least one" hands out more than 60 places, take the extra ones back from the source with the most. In each source take passages at even steps from the first to the last.
+3. Otherwise share out the 60 places between the sources in proportion to their length in characters, with at least one place each. Length, not number of passages: a table of many short rows has many passages for little text and would otherwise crowd out a long plain document. If "at least one" hands out more than 60 places, take the extra ones back from the source with the most. In each source take passages at even steps from the first to the last.
 4. Number the passages 1, 2, 3… in reading order.
 
 So one output reads at most 60 passages and 60,000 characters. The passage size and the 60 places are constants on the server. A request cannot set them.
@@ -109,7 +109,7 @@ Alternatives considered:
 
 - [Summary and Presentation stop following the chat] → This is the owner's decision. A user who wants a summary of one answer can create a type with **Needs a chat answer** on. Say so in the PRD step.
 - [A sources output over the limit reads only part of each source, and does not say so] → The limit is generous (about 10,000 words), passages come from every part of every source, and every claim still links to the passage it came from. A later change could show "read 60 of 240 passages" in the window. That would add a requirement, so it is left out here on purpose.
-- [A source split into many short parts (files, rows, transcript sections) gives at least one passage per part] → Such a project can reach 60 passages with less than 60,000 characters, and then part of it is left unread. This comes from how the source is stored, not from a setting. Left as it is; joining short parts into one passage would need a citation that names several locators.
+- [A source split into many short parts (files, rows, transcript sections) gives at least one passage per part] → Such a project can reach 60 passages with less than 60,000 characters, and then part of it is left unread. The same happens on a small scale with plain sources, because the last passage of each is usually short: nine sources of 6,001 characters make 63 passages. This comes from how the source is stored, not from a setting. Left as it is; joining short parts into one passage would need a citation that names several locators.
 - [More text per request than a chat output] → Bounded by the two constants. Check time and cost with the live run on the largest demo project before release.
 - [Reference numbers can now reach 60] → The pill is 18px wide and was drawn for small numbers. Check a two-digit number in the window, in a slide and on paper.
 - [Replacing a row-level security policy] → Write it so the project check is in both the read and the write rule. Check with the live suite that a user cannot save an output into another user's project, with and without a message.

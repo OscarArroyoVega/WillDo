@@ -1,10 +1,10 @@
-# Spec Delta
+# Output Generation Specification
 
 ## Purpose
 
 Describes what each output type is built from, a selected chat answer or the project's sources, when a type can be used, how the user sets this for a type they create, and what evidence a generated output cites.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Every output type says what it is built from
 Each output type SHALL be one of two kinds: built from a selected chat answer, or built from the project's sources. The list of types the workspace receives SHALL give the kind of every type. Presentation and Summary SHALL be built from the sources. Email SHALL be built from a chat answer.
@@ -72,15 +72,19 @@ A sources output SHALL be built from the sources that are in the project at the 
 - **THEN** no text from a source of any other project is read or cited
 
 ### Requirement: Long sources are read as passages spread across every source
-The server SHALL limit how much source text one sources output sends to the model. When the sources fit within the limit, all of their text SHALL be read. When they do not, the output SHALL be built from passages chosen from every source and from the start to the end of each one, and no source SHALL be left out. How much is read SHALL NOT depend on the chat's chunking settings.
+One sources output SHALL send the model at most 60 passages of up to 1,000 characters each. When the sources fit within that limit, all of their text SHALL be read. Otherwise the passages SHALL come from every source, from the start to the end of each, with more of them from a longer source than from a shorter one. How much is read SHALL NOT depend on the chat's chunking settings.
 
 #### Scenario: The chat's chunk size is small
-- **WHEN** the project's chat settings use the smallest chunk size and the sources are shorter than the limit
+- **WHEN** the project's chat settings use the smallest chunk size and the sources fit within the limit
 - **THEN** the whole text of every source is read, as with any other chunk size
 
 #### Scenario: Sources within the limit
-- **WHEN** the project's sources are shorter than the limit
+- **WHEN** the project's sources make at most 60 passages
 - **THEN** the whole text of every source is read
+
+#### Scenario: A source stored as many short parts
+- **WHEN** the project has a table of many short rows and a much longer plain document, and together they are over the limit
+- **THEN** the document gets more of the passages than the table
 
 #### Scenario: Sources over the limit
 - **WHEN** the project has one short source and two long ones that together are over the limit

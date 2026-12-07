@@ -251,9 +251,12 @@ test("an output built from the sources reads passages spread across every source
   exact(small, all);
   inReadingOrder(small, all);
 
-  // The chat's chunking settings do not change what is read. A source of
-  // about 36,000 characters is read whole, whatever is passed as settings:
-  // cut by the smallest chat chunk size, 60 passages would hold half of it.
+  // The chat's chunking settings do not change what is read. One plain source
+  // of about 36,000 characters is at most 60 passages, so it is read whole,
+  // whatever is passed as settings: cut by the smallest chat chunk size, 60
+  // passages would hold half of it. (The limit is the 60 passages. Several
+  // sources can pass it with less than 60,000 characters, because the last
+  // passage of each can be short.)
   const medium = [source("medium", 1300)];
   assert.ok(medium[0].content.length > 30000 && medium[0].content.length <= SPREAD_CHARACTERS);
   const whole = spread(medium);
@@ -295,6 +298,25 @@ test("an output built from the sources reads passages spread across every source
     assert.ok(shared.some((ref) => ref.source_id === item.id), `${item.id}: not left out`);
   exact(crowd, shared);
   inReadingOrder(crowd, shared);
+
+  // Places go by length, not by number of passages. A table of 300 short rows
+  // has three times the passages of a long document but a fifth of its text,
+  // so the document gets most of the places.
+  const rows = Array.from({ length: 300 }, (_, i) => `Row ${i}: stock item ${i} is counted and on the shelf.`);
+  const table = { id: "table", title: "Stock", content: rows.join("\n\n"), sections: [] };
+  rows.reduce((start, row, i) => {
+    table.sections.push({ start, end: start + row.length, locator: `row ${i + 1}` });
+    return start + row.length + 2;
+  }, 0);
+  const report = source("report", 3600);
+  assert.ok(report.content.length > 4 * table.content.length);
+  const both = spread([table, report]);
+  assert.equal(both.length, SPREAD_PASSAGES);
+  const from = (id) => both.filter((ref) => ref.source_id === id).length;
+  assert.ok(from("report") > 3 * from("table"), `report ${from("report")}, table ${from("table")}`);
+  assert.ok(from("table") >= 1);
+  exact([table, report], both);
+  inReadingOrder([table, report], both);
 
   // The same sources give the same passages every time.
   assert.deepEqual(spread(mixed), picked);

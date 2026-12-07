@@ -38,13 +38,14 @@
 ## 6. After review (2026-12-07)
 
 - [x] 6.1 Keep the passages within 60 when several short sources sit beside a long one: take the extra places back from the source with the most. Add an offline test that fails without the fix. Verify: `npm --prefix gateway test` passes it.
-- [x] 6.2 Refuse `needs_chat: null` on `POST /studio/types` with 400, as `docs/specs/workspace.md` says. Add the case to `gateway/tests/integration.test.js`. Verify: `node --check gateway/tests/integration.test.js` passes. Not run against the live API yet.
+- [x] 6.2 Refuse `needs_chat: null` on `POST /studio/types` with 400, as `docs/specs/workspace.md` says. Add the case to `gateway/tests/integration.test.js`. Verify: `node --check gateway/tests/integration.test.js` passes. Run live in task 6.6.
 - [x] 6.3 Owner's decision: the chat's chunking settings do not limit what a sources output reads. `spread` cuts its own passages of up to 1,000 characters with no overlap and takes no settings; the route passes none. Update the offline tests, design.md decision 4, the spec and `docs/specs/workspace.md`. Verify: `npm --prefix gateway test` passes, and a 36,000-character source is read whole.
 - [x] 6.4 Add the deny rule for migration 007 to `.claude/settings.json` and correct the test count in `gateway/CLAUDE.md`.
-- [ ] 6.5 Check in the running app that a Summary and a Presentation on the largest demo project still finish within the model timeout with the new passages, and that their citations open the right text.
+- [x] 6.5 Check in the running app that a Summary and a Presentation on the largest demo project still finish within the model timeout with the new passages, and that their citations open the right text. Done on 2026-12-07 on the project with three video transcripts (about 157,000 characters): Presentation in 23 seconds, Summary in 15 seconds, citations from all three sources, every citation an exact piece of its source, reference numbers up to 59 fitting their pills.
+- [x] 6.6 Run the live suite (`node tests/integration.test.js` in `gateway/`) with the owner's go-ahead. The first run stopped early: the suite still expected a source without the `url` field that YouTube sources added. After correcting that expectation, 46 of 46 pass.
+- [x] 6.7 After the second review: share the 60 places by each source's length in characters, as design.md says, not by its number of passages. Add an offline test with a table of short rows beside a long document. Say in the spec and in `docs/specs/workspace.md` that the limit is 60 passages. Verify: `npm --prefix gateway test` passes. This step came after the live run in 6.6 and is covered by the offline tests only.
 
 ## Workflow follow-up
 
-- Ask the owner whether to run the live suite (`node tests/integration.test.js` in `gateway/`) against the dedicated test project. It sends paid model requests.
 - Run the `reviewer` subagent on the diff before committing.
 - Archive the change after review, so `openspec/specs/output-generation/spec.md` is created.

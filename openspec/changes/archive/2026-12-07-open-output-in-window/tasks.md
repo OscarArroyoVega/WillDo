@@ -25,7 +25,7 @@
 ## 4. After review (2026-12-07)
 
 - [x] 4.1 Owner's decision: a new output takes the place of a saved output that is open when it becomes ready. Write this into the spec, and in `OutputPanel.jsx` put focus on the shown output's row when a window that opened by itself is closed. Verify: `npm run build` in `frontend/` succeeds.
-- [ ] 4.2 Check in the running app: open a saved output while another is generating; the new one takes its place; after Close, focus is on the new output's row.
+- [x] 4.2 Check in the running app: open a saved output while another is generating; the new one takes its place; after Close, focus is on the new output's row. Done on 2026-12-07, also with the source text window open while the new output became ready: that window stayed, and the new output showed once it was closed.
 
 ## Workflow follow-up
 

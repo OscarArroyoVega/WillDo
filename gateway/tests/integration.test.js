@@ -102,7 +102,8 @@ async function signIn(email, password) {
 // --- Shape checks from docs/archive/api-contract.md ----------------------------------
 
 const JOB_FIELDS = ["id", "title", "output_style", "source_count", "created_at", "updated_at"];
-const SOURCE_LIST_FIELDS = ["id", "job_id", "title", "kind", "file_name", "char_count", "preview", "created_at"];
+// `url` points back to the original; it is set for YouTube videos and null otherwise.
+const SOURCE_LIST_FIELDS = ["id", "job_id", "title", "kind", "file_name", "url", "char_count", "preview", "created_at"];
 const SOURCE_FULL_FIELDS = [...SOURCE_LIST_FIELDS, "content"];
 const MESSAGE_FIELDS = ["id", "job_id", "role", "content", "output_style", "engine", "citations", "created_at"];
 const STYLES = ["summary", "bullet_points", "briefing_doc", "faq"];
@@ -123,6 +124,7 @@ function checkSource(source, { full }) {
   assert(UUID.test(source.job_id), "source.job_id is not a UUID");
   assert(["text", "file"].includes(source.kind), `source.kind is ${source.kind}`);
   assert(source.file_name === null || typeof source.file_name === "string", "source.file_name type");
+  assert(source.url === null || typeof source.url === "string", "source.url type");
   assert(Number.isInteger(source.char_count), "source.char_count is not a whole number");
   assert(typeof source.preview === "string" && source.preview.length <= 200, "source.preview too long");
   assert(ISO_TIME.test(source.created_at), `source.created_at is ${source.created_at}`);

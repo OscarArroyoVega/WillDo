@@ -85,8 +85,13 @@ function spread(sources) {
   let picked = bySource;
   if (total > SPREAD_PASSAGES) {
     const places = SPREAD_PASSAGES;
-    const shares = bySource.map((list) =>
-      Math.min(list.length, Math.max(1, Math.floor((places * list.length) / total))),
+    // Shares go by characters, not by number of passages. A source stored as
+    // many short parts (rows, small files) has many passages for little text,
+    // and would otherwise crowd out a long plain document.
+    const lengths = bySource.map((list) => list.reduce((sum, ref) => sum + ref.excerpt.length, 0));
+    const text = lengths.reduce((sum, length) => sum + length, 0);
+    const shares = bySource.map((list, i) =>
+      Math.min(list.length, Math.max(1, Math.floor((places * lengths[i]) / text))),
     );
     const used = () => shares.reduce((sum, share) => sum + share, 0);
     // "At least one" can hand out more places than there are. Take the extra
