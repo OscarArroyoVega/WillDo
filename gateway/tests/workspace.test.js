@@ -210,6 +210,149 @@ test("every chunking method cuts exact pieces that fit and cover the text", () =
     assert.equal(content.slice(ref.start, ref.end), ref.excerpt);
 });
 
+test("an output built from the sources reads passages spread across every source", () => {
+  const { spread, SPREAD_PASSAGES, SPREAD_CHARACTERS } = require("../lib/answerEngine");
+  // Numbered sentences, so every passage is different text.
+  const text = (name, sentences) =>
+    Array.from({ length: sentences }, (_, i) => `${name} fact ${i} is on record.`).join(" ");
+  const source = (id, sentences) => ({ id, title: id, content: text(id, sentences) });
+  const exact =(sources, refs) => {
+    const byId = new Map(sources.map((item) => [item.id, item]));
+    refs.forEach((ref, i) => {
+      assert.equal(byId.get(ref.source_id).content.slice(ref.start, ref.end), ref.excerpt);
+      assert.equal(ref.number, i + 1);
+    });
+  };
+  const inReadingOrder = (sources, refs) => {
+    const order = sources.map((item) => item.id);
+    for (let i = 1; i < refs.length; i += 1) {
+      const a = refs[i - 1];
+      const b = refs[i];
+      assert.ok(
+        order.indexOf(a.source_id) < order.indexOf(b.source_id) ||
+          (a.source_id === b.source_id && a.start < b.start),
+      );
+    }
+  };
+
+  const characters = (refs) => refs.reduce((sum, ref) => sum + ref.excerpt.length, 0);
+  const letters = (value) => value.replace(/\s/g, "");
+
+  // Within the limit: every passage of every source, so all the text is read.
+  const small = [source("alpha", 40), source("beta", 25)];
+  const all = spread(small);
+  for (const item of small)
+    // Compared with === so a failure does not print both long texts.
+    assert.ok(
+      letters(all.filter((ref) => ref.source_id === item.id).map((ref) => ref.excerpt).join("")) ===
+        letters(item.content),
+      `${item.id}: read whole`,
+    );
+  exact(small, all);
+  inReadingOrder(small, all);
+
+  // The chat's chunking settings do not change what is read. A source of
+  // about 36,000 characters is read whole, whatever is passed as settings:
+  // cut by the smallest chat chunk size, 60 passages would hold half of it.
+  const medium = [source("medium", 1300)];
+  assert.ok(medium[0].content.length > 30000 && medium[0].content.length <= SPREAD_CHARACTERS);
+  const whole = spread(medium);
+  assert.ok(
+    letters(whole.map((ref) => ref.excerpt).join("")) === letters(medium[0].content),
+    "medium: read whole",
+  );
+  assert.ok(whole.length <= SPREAD_PASSAGES);
+  assert.deepEqual(spread(medium, { method: "sentence", size: 300, overlap: 50 }), whole);
+  assert.deepEqual(spread(medium, { method: "fixed", size: 4000, overlap: 0 }), whole);
+
+  // Over the limit: one short source and two long ones.
+  const mixed = [source("short", 5), source("long", 4000), source("longer", 6000)];
+  const picked = spread(mixed);
+  assert.equal(picked.length, SPREAD_PASSAGES);
+  assert.ok(characters(picked) <= SPREAD_CHARACTERS);
+  exact(mixed, picked);
+  inReadingOrder(mixed, picked);
+  for (const item of mixed) {
+    const mine = picked.filter((ref) => ref.source_id === item.id);
+    assert.ok(mine.length >= 1, `${item.id}: not left out`);
+    assert.equal(mine[0].start, 0, `${item.id}: starts at the beginning`);
+    if (item.id === "short") continue;
+    // The last passage ends where the text ends, and one sits near the middle.
+    assert.equal(mine.at(-1).end, item.content.length, `${item.id}: reaches the end`);
+    const middle = item.content.length / 2;
+    assert.ok(mine.some((ref) => Math.abs(ref.start - middle) < item.content.length / 10), `${item.id}: has a middle`);
+  }
+  // The longer source gets more places than the long one.
+  const places = (id) => picked.filter((ref) => ref.source_id === id).length;
+  assert.ok(places("longer") > places("long") && places("long") > places("short"));
+
+  // Several short sources beside one long one: giving each short source its
+  // one place must not push the total past the limit.
+  const crowd = [source("a", 2), source("b", 2), source("c", 2), source("huge", 6000)];
+  const shared = spread(crowd);
+  assert.equal(shared.length, SPREAD_PASSAGES);
+  for (const item of crowd)
+    assert.ok(shared.some((ref) => ref.source_id === item.id), `${item.id}: not left out`);
+  exact(crowd, shared);
+  inReadingOrder(crowd, shared);
+
+  // The same sources give the same passages every time.
+  assert.deepEqual(spread(mixed), picked);
+  // A source with sections keeps its locators, and no sources gives nothing.
+  const filed = { id: "f", title: "Folder", content: "First file.\nSecond file.", sections: [
+    { start: 0, end: 11, locator: "a.md" },
+    { start: 12, end: 24, locator: "b.md" },
+  ] };
+  assert.deepEqual(spread([filed]).map((ref) => [ref.locator, ref.excerpt]), [
+    ["a.md", "First file."],
+    ["b.md", "Second file."],
+  ]);
+  assert.deepEqual(spread([]), []);
+});
+
+test("an output built from the sources keeps only the passages the model cited", async (t) => {
+  const { spread } = require("../lib/answerEngine");
+  const before = process.env.ANTHROPIC_API_KEY;
+  t.after(() => {
+    if (before === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = before;
+  });
+  process.env.ANTHROPIC_API_KEY = "test-value";
+  let reply;
+  let request;
+  // Stands in for Anthropic's Messages API, so the test never uses the network.
+  t.mock.method(global, "fetch", async (url, options) => {
+    request = JSON.parse(options.body);
+    return Response.json({
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      model: request.model,
+      content: [{ type: "text", text: reply }],
+      stop_reason: "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  });
+  const sources = [
+    { id: "a", title: "Brief", content: "Launch in May." },
+    { id: "b", title: "Budget", content: "The budget is 40,000 pounds." },
+  ];
+  const refs = spread(sources);
+  assert.equal(refs.length, 2);
+  reply = "## Plan\n\nThe budget is 40,000 pounds [2].";
+  const result = await grounded("OUTPUT", { format: "Write a summary." }, refs);
+  // The model was given the format and the passages, and no conversation.
+  const sent = JSON.parse(request.messages[0].content);
+  assert.deepEqual(Object.keys(sent).sort(), ["evidence", "format"]);
+  assert.equal(sent.evidence.length, 2);
+  assert.deepEqual(result.citations, [refs[1]]);
+  assert.equal(sources[1].content.slice(result.citations[0].start, result.citations[0].end), result.citations[0].excerpt);
+  // A reference number that was not among the passages fails the request.
+  reply = "The launch slipped to June [3].";
+  await assert.rejects(grounded("OUTPUT", { format: "Write a summary." }, refs), (err) => err.code === "invalid_citations");
+});
+
 test("the chat model is the project's pick only when the server offers it", async (t) => {
   const { chatMenu, chatModel } = require("../lib/claude");
   const settings = ["ANTHROPIC_API_KEY", "ANTHROPIC_MODEL", "ANTHROPIC_CHAT_MODEL", "OPENROUTER_API_KEY"];

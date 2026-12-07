@@ -456,14 +456,68 @@ async function run() {
       equal(answer.content,"The approved sources do not cover this question.","insufficient evidence");
       equal(answer.citations,[],"citations");
     });
-    await test("Generate a saved summary from the selected conversation", async () => {
+    // Email is built from a chat answer. Summary and Presentation are built
+    // from the sources (see docs/specs/workspace.md).
+    await test("Generate a saved email from the selected conversation", async () => {
       const answer = await ask(QUESTION_BOTH);
-      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"summary"}});
+      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"email"}});
       equal(response.status,201,"status");
       equal(response.json.message_id,answer.id,"selected answer");
       assert(response.json.citations.length > 0,"missing evidence");
       const saved = await call("GET",jobPath + "/studio/outputs",{token:demoToken});
       equal(saved.json[0].id,response.json.id,"saved output");
+    });
+    await test("A type built from a chat answer is refused without one", async () => {
+      const before = await call("GET",jobPath + "/studio/outputs",{token:demoToken});
+      expectError(await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{type_id:"email"}}), 400, "validation_error", "Select a chat answer first.");
+      const after = await call("GET",jobPath + "/studio/outputs",{token:demoToken});
+      equal(after.json.length,before.json.length,"nothing saved");
+    });
+    await test("The type list says what each type is built from", async () => {
+      const response = await call("GET", jobPath + "/studio/types", {token:demoToken});
+      equal(response.status,200,"status");
+      const kind = Object.fromEntries(response.json.map(type => [type.id, type.needs_chat]));
+      equal(kind.presentation,false,"presentation");
+      equal(kind.summary,false,"summary");
+      equal(kind.email,true,"email");
+    });
+    await test("Generate a saved summary from the sources, with no chat answer", async () => {
+      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{type_id:"summary"}});
+      equal(response.status,201,"status");
+      equal(response.json.message_id,null,"belongs to no answer");
+      assert(response.json.citations.length > 0,"missing evidence");
+      for (const ref of response.json.citations) {
+        assert(response.json.content.includes(`[${ref.number}]`), "missing reference marker");
+        const source = await call("GET", `${jobPath}/sources/${ref.source_id}`, { token: demoToken });
+        equal(source.status,200,"cited source is in this project");
+        equal(source.json.content.slice(ref.start, ref.end),ref.excerpt,"exact passage");
+      }
+      const saved = await call("GET",jobPath + "/studio/outputs",{token:demoToken});
+      equal(saved.json[0].id,response.json.id,"saved output");
+    });
+    await test("A selected answer makes no difference to a type built from the sources", async () => {
+      const answer = exchanges.at(-1).assistant;
+      const response = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{message_id:answer.id,type_id:"summary"}});
+      equal(response.status,201,"status");
+      equal(response.json.message_id,null,"belongs to no answer");
+    });
+    await test("A type the user creates keeps its kind and generates by it", async () => {
+      const types = jobPath + "/studio/types";
+      expectError(await call("POST", types, {token:demoToken,body:{title:"QA wrong kind",instructions:"Write one paragraph.",needs_chat:"no"}}), 400, "validation_error");
+      expectError(await call("POST", types, {token:demoToken,body:{title:"QA empty kind",instructions:"Write one paragraph.",needs_chat:null}}), 400, "validation_error");
+      const fromSources = await call("POST", types, {token:demoToken,body:{title:"QA overview",instructions:"Write an overview in two short paragraphs.",needs_chat:false}});
+      equal(fromSources.status,201,"status");
+      equal(fromSources.json.needs_chat,false,"saved kind");
+      const unset = await call("POST", types, {token:demoToken,body:{title:"QA reply",instructions:"Write a short reply."}});
+      equal(unset.status,201,"status");
+      equal(unset.json.needs_chat,true,"a type saved without a kind needs a chat answer");
+      const listed = await call("GET", types, {token:demoToken});
+      equal(listed.json.find(type => type.id === fromSources.json.id).needs_chat,false,"listed kind");
+      const output = await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{type_id:fromSources.json.id}});
+      equal(output.status,201,"status");
+      equal(output.json.message_id,null,"belongs to no answer");
+      equal(output.json.title,"QA overview","type name");
+      expectError(await call("POST", jobPath + "/studio/outputs", {token:demoToken,body:{type_id:unset.json.id}}), 400, "validation_error", "Select a chat answer first.");
     });
 
     await test("GET messages lists every question and answer, oldest first", async () => {
@@ -619,6 +673,9 @@ async function run() {
         expectError(await call("GET", `${path}/messages`, { token: qaToken }), 404, "not_found");
         expectError(await call("POST", `${path}/messages`, { token: qaToken, body: { content: "What is in here?" } }), 404, "not_found");
         expectError(await call("GET", `${path}/export`, { token: qaToken }), 404, "not_found");
+        expectError(await call("GET", `${path}/studio/outputs`, { token: qaToken }), 404, "not_found");
+        expectError(await call("POST", `${path}/studio/outputs`, { token: qaToken, body: { type_id: "summary" } }), 404, "not_found");
+        expectError(await call("POST", `${path}/studio/types`, { token: qaToken, body: { title: "Planted", instructions: "Planted.", needs_chat: false } }), 404, "not_found");
       }
     });
 

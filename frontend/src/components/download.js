@@ -13,26 +13,35 @@ export function downloadFile({ filename, mime_type, content }) {
 }
 
 // Puts text on the clipboard. Returns true when it worked.
-export async function copyText(text) {
+//
+// `host` is the element the old way works in. From an open window (a modal
+// <dialog>) pass the dialog: the browser lets nothing outside it take focus,
+// so a text box added to <body> could not be selected.
+export async function copyText(text, host = document.body) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
     // Older browsers, or the clipboard permission was refused: use the old way.
+    const focused = document.activeElement;
     const area = document.createElement('textarea');
     area.value = text;
     area.setAttribute('readonly', '');
     area.style.position = 'fixed';
     area.style.opacity = '0';
-    document.body.appendChild(area);
+    host.appendChild(area);
+    // The copy command takes the selection of the focused box. Without the
+    // focus it would take whatever the user had selected on the page.
+    area.focus();
     area.select();
     let ok = false;
     try {
-      ok = document.execCommand('copy');
+      ok = document.activeElement === area && document.execCommand('copy');
     } catch {
       ok = false;
     }
     area.remove();
+    if (focused && typeof focused.focus === 'function') focused.focus();
     return ok;
   }
 }

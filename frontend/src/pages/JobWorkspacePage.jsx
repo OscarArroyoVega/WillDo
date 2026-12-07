@@ -241,12 +241,14 @@ function Workspace({ jobId }) {
         <OutputPanel
           api={api}
           projectId={jobId}
+          hasSources={sources.length > 0}
           message={shownAnswer}
           types={types}
           setTypes={setTypes}
           outputs={outputs}
           setOutputs={setOutputs}
           onReference={openReference}
+          sourceTextOpen={reference !== null}
         />
         <EvidenceDialog reference={reference} onClose={closeReference} />
       </div>

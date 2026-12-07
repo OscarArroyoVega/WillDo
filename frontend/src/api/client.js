@@ -79,6 +79,7 @@ function createApi(getToken) {
     draftType: (id, brief) => call('POST', `/jobs/${id}/studio/types/draft`, {brief}),
     saveType: (id, draft) => call('POST', `/jobs/${id}/studio/types`, draft),
     listOutputs: id => call('GET', `/jobs/${id}/studio/outputs`),
+    // Leave message_id out for a type built from the sources (needs_chat false).
     generate: (id, type_id, message_id) => call('POST', `/jobs/${id}/studio/outputs`, {type_id,message_id}),
 
     // Chat

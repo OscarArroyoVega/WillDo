@@ -1,68 +1,66 @@
-import { useState } from 'react';
-import Markdown from './Markdown.jsx';
+import { useEffect, useRef, useState } from 'react';
 import Creator from './Creator.jsx';
-import SlideDeck from './SlideDeck.jsx';
-import { copyText, downloadFile } from './download.js';
+import OutputDialog from './OutputDialog.jsx';
 import { OutputIcon, PlusIcon } from './icons.jsx';
-import { ErrorMessage, secondaryButtonClass } from './ui.jsx';
+import { ErrorMessage } from './ui.jsx';
 
-// Right column: the output types, the saved outputs, and the open output.
+// Right column: the output types and the saved outputs. An output opens in
+// its own window (OutputDialog), not in the column.
+//
+// A type is of one of two kinds. One is built from the project's sources and
+// needs no chat. The other is built from the selected chat answer (`message`).
+// A type whose kind is unknown needs a chat answer.
+const fromSources = (type) => type.needs_chat === false;
+
 export default function OutputPanel({
   api,
   projectId,
+  hasSources,
   message,
   types,
   setTypes,
   outputs,
   setOutputs,
   onReference,
+  sourceTextOpen,
 }) {
   const [creator, setCreator] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [active, setActive] = useState(null);
-  const [copied, setCopied] = useState(false);
+  // A new output that has not opened yet. See the effect below.
+  const [waiting, setWaiting] = useState(null);
   const output = outputs.find((item) => item.id === active);
+  // The row of each saved output, to put focus back on when its window closes.
+  const rows = useRef(new Map());
+
+  // A new output opens as soon as it is ready, and takes the place of a saved
+  // output the user has open meanwhile: the one that finishes wins. It waits
+  // only for the source text window to close. If it opened over that window,
+  // it would cover what the user is reading, and the source text window would
+  // then stay underneath when a reference number in the output is picked.
+  useEffect(() => {
+    if (!waiting || sourceTextOpen) return;
+    setActive(waiting);
+    setWaiting(null);
+  }, [waiting, sourceTextOpen]);
+
   async function generate(type) {
     setBusy(type.id);
     setError('');
-    setCopied(false);
     try {
-      const result = await api.generate(projectId, type.id, message.id);
+      const result = await api.generate(
+        projectId,
+        type.id,
+        fromSources(type) ? undefined : message.id,
+      );
       setOutputs((list) => [result, ...list]);
-      setActive(result.id);
+      setWaiting(result.id);
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy('');
     }
-  }
-  async function download() {
-    setError('');
-    try {
-      if (output.title === 'Presentation') {
-        const { downloadPresentation } = await import('./presentation.js');
-        await downloadPresentation(output);
-      } else {
-        downloadFile({
-          filename: output.title.replace(/[^\p{L}\p{N}-]+/gu, '-') + '.md',
-          mime_type: 'text/markdown',
-          content: exportedText(),
-        });
-      }
-    } catch {
-      setError('The download failed. Try again.');
-    }
-  }
-
-  function exportedText() {
-    return (
-      output.content +
-      '\n\n## Sources\n\n' +
-      output.citations
-        .map((ref) => `[${ref.number}] ${ref.title} · ${ref.locator}\n> ${ref.excerpt}`)
-        .join('\n\n')
-    );
   }
   return (
     <section className="column column-outputs" data-testid="output-box" aria-label="Outputs">
@@ -75,10 +73,13 @@ export default function OutputPanel({
             <button
               key={type.id}
               className="tile"
-              disabled={!message || !!busy}
+              disabled={!!busy || !hasSources || (!fromSources(type) && !message)}
               onClick={() => generate(type)}
             >
-              <OutputIcon kind={type.id} />
+              <span className="tile-top">
+                <OutputIcon kind={type.id} />
+                <span className="tile-kind">{fromSources(type) ? 'Sources' : 'Chat'}</span>
+              </span>
               <span>{type.title}</span>
             </button>
           ))}
@@ -101,9 +102,11 @@ export default function OutputPanel({
         <p className="hint" role="status">
           {busy
             ? 'Generating output…'
-            : !message
-              ? 'Ask a question to unlock output types.'
-              : 'Choose a type to use the selected answer.'}
+            : !hasSources
+              ? 'Add a source to unlock outputs.'
+              : !message
+                ? 'Sources types are ready. Chat types need a chat answer.'
+                : 'Sources types read every source. Chat types use the selected answer.'}
         </p>
         <ErrorMessage message={error} />
         {outputs.length > 0 && (
@@ -113,11 +116,12 @@ export default function OutputPanel({
               <button
                 className="saved-row"
                 key={item.id}
-                aria-expanded={item.id === active}
-                onClick={() => {
-                  setActive(item.id === active ? null : item.id);
-                  setCopied(false);
+                ref={(node) => {
+                  if (node) rows.current.set(item.id, node);
+                  else rows.current.delete(item.id);
                 }}
+                aria-haspopup="dialog"
+                onClick={() => setActive(item.id)}
               >
                 {item.title}
                 <small>{new Date(item.created_at).toLocaleDateString()}</small>
@@ -126,34 +130,19 @@ export default function OutputPanel({
           </div>
         )}
         {output && (
-          <article className="artifact">
-            <p className="overline" data-testid="artifact-kind">
-              {output.title}
-            </p>
-            {output.title === 'Presentation' ? (
-              <SlideDeck output={output} onReference={onReference} />
-            ) : (
-              <Markdown
-                text={output.content}
-                citations={output.citations}
-                onReference={onReference}
-              />
-            )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                className={secondaryButtonClass}
-                onClick={async () => {
-                  if (await copyText(exportedText())) setCopied(true);
-                  else setError('Copy failed. Download the file instead.');
-                }}
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-              <button className={secondaryButtonClass} onClick={download}>
-                {output.title === 'Presentation' ? 'Download slides' : 'Download'}
-              </button>
-            </div>
-          </article>
+          <OutputDialog
+            key={output.id}
+            output={output}
+            onReference={onReference}
+            onClose={() => {
+              // The browser returns focus to the row that opened the window.
+              // A window that opened by itself (a new output, or one that
+              // took another's place) has no such row, so focus goes to the
+              // row of the output that was shown.
+              rows.current.get(output.id)?.focus();
+              setActive(null);
+            }}
+          />
         )}
       </div>
     </section>

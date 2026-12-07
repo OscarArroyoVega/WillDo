@@ -10,7 +10,11 @@ export default function Creator({ api, projectId, onSaved, onCancel }) {
     setBusy(true);
     setError('');
     try {
-      if (draft) onSaved(await api.saveType(projectId, draft));
+      // A draft with no kind needs a chat answer, the same rule as the server.
+      if (draft)
+        onSaved(
+          await api.saveType(projectId, { ...draft, needs_chat: draft.needs_chat !== false }),
+        );
       else setDraft(await api.draftType(projectId, brief));
     } catch (e) {
       setError(e.message);
@@ -43,6 +47,20 @@ export default function Creator({ api, projectId, onSaved, onCancel }) {
               value={draft.instructions}
               onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
             />
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.needs_chat !== false}
+              onChange={(e) => setDraft({ ...draft, needs_chat: e.target.checked })}
+            />
+            <span>
+              Needs a chat answer
+              <small>
+                Off: built from every source in the project. On: built from the chat answer you
+                select.
+              </small>
+            </span>
           </label>
           <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(null)}>
             Revise brief

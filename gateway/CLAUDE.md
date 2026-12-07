@@ -39,7 +39,7 @@ There is no build step, no linter and no formatter.
 
 ## Known traps
 
-- On Windows, `npm test` reports 22 of 23 passing. The test "folder evidence links resolve to the original file…" creates a symlink, and Windows refuses with `EPERM`. This is the machine, not the code.
+- On Windows, `npm test` reports 24 of 25 passing. The test "folder evidence links resolve to the original file…" creates a symlink, and Windows refuses with `EPERM`. This is the machine, not the code.
 - `tests/integration.test.js` is not part of `npm test`. It is the live suite: it needs a running API and a dedicated Supabase test project, and it sends paid model requests. Ask before running it.
 - If `gateway/.env` is missing and the root `.env` has the Supabase keys, `env.js` copies the root file to `gateway/.env` at startup.
 - The API only accepts browser requests from `http://localhost:5174` unless `CLIENT_ORIGIN` is set.

@@ -1,6 +1,6 @@
 const express = require("express");
 const { complete } = require("../lib/claude");
-const { grounded, retrieve, NO_EVIDENCE } = require("../lib/answerEngine");
+const { grounded, retrieve, spread, NO_EVIDENCE } = require("../lib/answerEngine");
 const {
   HttpError,
   invalid,
@@ -17,12 +17,17 @@ const router = express.Router();
 const READER =
   "Write for someone who has not seen the conversation. Do not mention the evidence, the excerpts, the conversation, or what the sources leave out.";
 
+// Every type is of one of two kinds. needs_chat true: built from the chat
+// answer the user selected. needs_chat false: built from the project's
+// sources, with no chat. A type whose kind is unknown needs a chat answer.
+//
 // The slide layout below is what the client relies on to draw slides and to
 // build the PowerPoint file: "# " is the deck title, each "## " starts a slide.
 const builtins = [
   {
     id: "presentation",
     title: "Presentation",
+    needs_chat: false,
     instructions: [
       "Write a slide deck in Markdown.",
       "First line: '# ' and the deck title, at most 8 words, with no reference number.",
@@ -36,6 +41,7 @@ const builtins = [
   {
     id: "summary",
     title: "Summary",
+    needs_chat: false,
     instructions: [
       "Write a summary of at most 250 words in Markdown.",
       "First line: '## ' and a heading that names the subject, with no reference number.",
@@ -46,14 +52,20 @@ const builtins = [
       READER,
     ].join(" "),
   },
-  { id: "email", title: "Email", instructions: "Draft a subject line and a concise email body." },
+  {
+    id: "email",
+    title: "Email",
+    needs_chat: true,
+    instructions: "Draft a subject line and a concise email body.",
+  },
 ];
+const TYPE_COLUMNS = "id,title,instructions,needs_chat";
 
 router.get("/types", async (req, res) => {
   const custom = unwrap(
     await req.supabase
       .from("output_types")
-      .select("id,title,instructions")
+      .select(TYPE_COLUMNS)
       .eq("job_id", req.job.id)
       .order("title"),
   );
@@ -63,7 +75,7 @@ router.post("/types/draft", async (req, res) => {
   const brief = requiredText(req.body?.brief, "Description", 2000);
   const draft = await complete(
     "CREATOR",
-    "Design a reusable document template. Return only a JSON object with title (under 80 characters) and instructions (under 2000 characters) specifying audience, sections and tone. Follow the user's requested revisions.",
+    "Design a reusable document template. Return only a JSON object with title (under 80 characters), instructions (under 2000 characters) specifying audience, sections and tone, and needs_chat (true or false). Set needs_chat to true when the document answers or reacts to one discussion, such as a reply or an email about a decision. Set it to false when the document describes the source material as a whole, such as an overview, a report or a briefing. Follow the user's requested revisions.",
     { brief },
   );
   try {
@@ -71,6 +83,8 @@ router.post("/types/draft", async (req, res) => {
     res.json({
       title: requiredText(obj.title, "Title", 80),
       instructions: requiredText(obj.instructions, "Instructions", 2000),
+      // Only a suggestion: the user sees it and can change it before saving.
+      needs_chat: obj.needs_chat !== false,
     });
   } catch {
     throw new HttpError(
@@ -83,12 +97,17 @@ router.post("/types/draft", async (req, res) => {
 router.post("/types", async (req, res) => {
   const title = requiredText(req.body?.title, "Title", 80);
   const instructions = requiredText(req.body?.instructions, "Instructions", 2000);
+  // Left out means true. Anything else that is not true or false, null
+  // included, is refused below.
+  const needs_chat = req.body?.needs_chat === undefined ? true : req.body.needs_chat;
+  if (typeof needs_chat !== "boolean")
+    throw invalid("Say whether this type needs a chat answer: true or false.");
   if (builtins.some((type) => type.title.toLowerCase() === title.toLowerCase()))
     throw invalid("Choose a different type name.");
   const result = await req.supabase
     .from("output_types")
-    .insert({ job_id: req.job.id, title, instructions })
-    .select("id,title,instructions")
+    .insert({ job_id: req.job.id, title, instructions, needs_chat })
+    .select(TYPE_COLUMNS)
     .single();
   if (result.error?.code === "23505") throw invalid("That type name already exists.");
   res.status(201).json(unwrap(result));
@@ -106,7 +125,6 @@ router.get("/outputs", async (req, res) => {
 });
 router.post("/outputs", async (req, res) => {
   const { type_id, message_id } = req.body || {};
-  if (!isUuid(message_id)) throw invalid("Select a chat answer first.");
   let type = builtins.find((t) => t.id === type_id);
   if (!type && isUuid(type_id))
     type = unwrap(
@@ -118,6 +136,38 @@ router.post("/outputs", async (req, res) => {
         .maybeSingle(),
     );
   if (!type) throw notFound("Output type not found.");
+  // In the order they were added, so the passages of an output built from the
+  // sources come in the same order every time.
+  const sources = unwrap(
+    await req.supabase
+      .from("sources")
+      .select("id,title,content,sections")
+      .eq("job_id", req.job.id)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true }),
+  );
+
+  // Built from the sources: every source in the project, and nothing from the
+  // chat. A message_id that was sent is ignored, and the output belongs to no
+  // chat answer.
+  if (type.needs_chat === false) {
+    if (!sources.length) throw invalid("Add a source first.");
+    // No chunking settings here: those belong to the chat.
+    const evidence = spread(sources);
+    const answer = await grounded("OUTPUT", { format: type.instructions }, evidence);
+    if (answer.content === NO_EVIDENCE) throw invalid("The sources do not support this output.");
+    const result = unwrap(
+      await req.supabase
+        .from("outputs")
+        .insert({ job_id: req.job.id, message_id: null, title: type.title, ...answer })
+        .select("*")
+        .single(),
+    );
+    return res.status(201).json(result);
+  }
+
+  // Built from a chat answer: the conversation that ends at the selected one.
+  if (!isUuid(message_id)) throw invalid("Select a chat answer first.");
   const message = unwrap(
     await req.supabase
       .from("messages")
@@ -128,9 +178,6 @@ router.post("/outputs", async (req, res) => {
       .maybeSingle(),
   );
   if (!message) throw notFound("Chat answer not found.");
-  const sources = unwrap(
-    await req.supabase.from("sources").select("id,title,content,sections").eq("job_id", req.job.id),
-  );
   const byId = new Map(sources.map((s) => [s.id, s]));
   // Turns from before the conversation was cleared are left out.
   const recent = unwrap(

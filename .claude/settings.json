@@ -16,6 +16,7 @@
       "Edit(/gateway/migrations/004_anthropic.sql)",
       "Edit(/gateway/migrations/005_chat_settings.sql)",
       "Edit(/gateway/migrations/006_chunking_options.sql)",
+      "Edit(/gateway/migrations/007_outputs_from_sources.sql)",
       "Edit(/docs/archive/**)"
     ]
   }
