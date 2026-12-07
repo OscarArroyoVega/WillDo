@@ -31,15 +31,16 @@ There is no build step, no linter and no formatter.
 
 ## Conventions
 
-- A schema change is a new numbered file in `migrations/`. `migrate.js` applies files in filename order and records each name, so a file that has been applied is never run again. Never edit an applied migration. Write each one so it is safe to run on a database that already has data.
+- A schema change is a new numbered file in `migrations/`. `migrate.js` applies files in filename order and records each name, so a file that has been applied is never run again. Never edit an applied migration. Write each one so it is safe to run on a database that already has data. A new table needs row-level security, an owner policy through `jobs.user_id`, and grants to `authenticated`.
 - Data routes use `req.supabase`, the client that acts as the signed-in user. Row-level security then limits every read and write to that user's rows. `getAdminClient()` is for `seed.js` and the test helpers only, never for a route.
 - Errors are thrown as `HttpError` from `lib/http.js` and leave as `{ error, message }`. A request for another user's project answers 404, not 403.
-- Credentials, file paths, database tables and model names are decided here, on the server. A request must not be able to set them.
+- Credentials, connector paths, SQL, buckets and database tables are decided here, on the server. A request must not be able to set them, and they are never sent to the browser.
+- Model names are decided here too, with one exception: the chat model. The browser gets a menu of ids and labels that the server builds, and sends back one id. An id that is not on the menu is refused. The models for outputs and for the creator are set by the owner, and a request cannot change them.
 - A failed model call saves nothing: no chat turn, no output, no draft.
 
 ## Known traps
 
-- On Windows, `npm test` reports 24 of 25 passing. The test "folder evidence links resolve to the original file…" creates a symlink, and Windows refuses with `EPERM`. This is the machine, not the code.
+- On Windows, `npm test` reports 25 of 26 passing. The test "folder evidence links resolve to the original file…" creates a symlink, and Windows refuses with `EPERM`. This is the machine, not the code.
 - `tests/integration.test.js` is not part of `npm test`. It is the live suite: it needs a running API and a dedicated Supabase test project, and it sends paid model requests. Ask before running it.
 - If `gateway/.env` is missing and the root `.env` has the Supabase keys, `env.js` copies the root file to `gateway/.env` at startup.
 - The API only accepts browser requests from `http://localhost:5174` unless `CLIENT_ORIGIN` is set.
