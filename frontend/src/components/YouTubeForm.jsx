@@ -83,8 +83,10 @@ export default function YouTubeForm({ project, onConnect, onCancel }) {
         <strong>Video transcript</strong>
         <p>
           Save a read-only snapshot in <b>{project}</b>. Only the transcript text is saved, not the
-          video. Relevant passages are sent to the AI model when you ask or generate an output:
-          Anthropic's Claude, or the model picked in the chat settings.
+          video. The transcript is sent to the AI model: the relevant passages when you ask a
+          question, and up to the whole text when you generate an output from the sources. Chat
+          answers use Anthropic's Claude or the model picked in the chat settings. Outputs use
+          Anthropic's Claude.
         </p>
       </div>
       <ErrorMessage message={error} testId="youtube-error" />

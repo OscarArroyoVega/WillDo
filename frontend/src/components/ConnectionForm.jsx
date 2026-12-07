@@ -108,9 +108,10 @@ export default function ConnectionForm({ catalog, project, onConnect, onSave }) 
               <strong>{entry?.title || folder}</strong>
               <p>{entry?.scope || `${files.length} documents`}</p>
               <p>
-                Save a read-only snapshot in <b>{project}</b>. Relevant passages are sent to
-                the AI model when you ask or generate an output: Anthropic's Claude, or the model
-                picked in the chat settings.
+                Save a read-only snapshot in <b>{project}</b>. Its text is sent to the AI model:
+                the relevant passages when you ask a question, and up to the whole text when you
+                generate an output from the sources. Chat answers use Anthropic's Claude or the
+                model picked in the chat settings. Outputs use Anthropic's Claude.
               </p>
             </div>
           )}
