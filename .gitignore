@@ -23,7 +23,6 @@ out/
 CLAUDE.local.md
 
 # Supabase local dev
-# Sprint Zero users bring their own hosted Supabase project.
 # If someone runs `supabase init` locally, ignore the generated state:
 .supabase/
 supabase/.branches/

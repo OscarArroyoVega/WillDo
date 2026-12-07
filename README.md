@@ -40,5 +40,3 @@ Keep its Supabase project and existing environment values. Add the server-side `
 - In `gateway`, run `npm test` for offline regression tests.
 - In `frontend`, run `npm run build` for the production bundle.
 - For the live API suite, use a dedicated Supabase test project and an Anthropic API key. Set `SUPABASE_SECRET_KEY` for seeding and QA user setup, run `npm run seed`, start the server, then run `node tests/integration.test.js`. The suite sends model requests.
-
-The app grew from the Sprint Zero Jobbook MVP. The historical baseline is available on the `jobbook-mvp` branch. [MIT license](LICENSE).
