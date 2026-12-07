@@ -136,6 +136,45 @@ test("owner routes each task and verifies references against retrieved evidence"
   await assert.rejects(complete("CHAT", "", {}), (err) => err.status === 503);
 });
 
+test("no chunk cuts a character in half", () => {
+  const { METHODS, chunks, normalize } = require("../lib/chunking");
+  const { spread } = require("../lib/answerEngine");
+  // An emoji is stored as two string units. Half of one cannot be saved in
+  // the database or sent to the model, so a cut must never fall between them.
+  const whole = (text) =>
+    !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text);
+  assert.ok(whole("a😀b") && !whole("a😀b".slice(0, 2)) && !whole("a😀b".slice(2)));
+  // A run of emoji with no spaces, shifted by one so that even cuts split one,
+  // and prose with an emoji exactly where the first 1,000-unit cut falls.
+  const faces = "x" + "😀".repeat(2600);
+  const prose = "a".repeat(999) + "😀" + " plain words follow here.".repeat(80) + " " + "b".repeat(299) + "😀😀" + "c".repeat(900);
+  for (const content of [faces, prose]) {
+    const section = { start: 0, end: content.length, locator: "Notes" };
+    for (const { id } of METHODS) {
+      for (const size of [300, 1000]) {
+        for (const overlap of [0, 20, 50]) {
+          const label = `${id}/${size}/${overlap}`;
+          const covered = new Array(content.length).fill(false);
+          for (const [a, b] of chunks(content, section, normalize({ method: id, size, overlap }))) {
+            assert.ok(whole(content.slice(a, b)), `${label}: whole characters`);
+            assert.ok(b > a && b - a <= size, `${label}: fits`);
+            for (let i = a; i < b; i += 1) covered[i] = true;
+          }
+          const missed = [...content.matchAll(/\S/gu)].filter((match) => !covered[match.index]).length;
+          assert.equal(missed, 0, `${label}: covers the text`);
+        }
+      }
+    }
+    // The passages of an output built from the sources survive being saved.
+    const refs = spread([{ id: "s", title: "Notes", content }]);
+    assert.ok(refs.length > 1);
+    for (const ref of refs) {
+      assert.ok(whole(ref.excerpt), "passage: whole characters");
+      assert.equal(content.slice(ref.start, ref.end), ref.excerpt);
+    }
+  }
+});
+
 test("every chunking method cuts exact pieces that fit and cover the text", () => {
   const { METHODS, SIZES, chunks, normalize } = require("../lib/chunking");
   // Three topics, each a heading and several paragraphs of full sentences.

@@ -106,13 +106,24 @@ function pieces(text, a, b, kind) {
   return out;
 }
 
-// Windows of `size` characters, each starting `step` after the one before.
-function windows(a, b, size, step) {
+// Windows of `size` characters in text[a, b), each starting `step` after the
+// one before.
+//
+// Some characters, emoji among them, are stored as two string units. A cut
+// between the two leaves half a character on each side, which cannot be saved
+// in the database or sent to the model. Such a cut moves back by one, so a
+// window can be one unit shorter than `size` and is never longer.
+function windows(text, a, b, size, step) {
+  const high = (i) => text.charCodeAt(i) >= 0xd800 && text.charCodeAt(i) <= 0xdbff;
+  const low = (i) => text.charCodeAt(i) >= 0xdc00 && text.charCodeAt(i) <= 0xdfff;
+  const whole = (i) => (i > a && i < b && low(i) && high(i - 1) ? i - 1 : i);
   const out = [];
-  for (let start = a; start < b; start += step) {
-    const end = Math.min(start + size, b);
+  let start = a;
+  while (start < b) {
+    const end = whole(Math.min(start + size, b));
     out.push([start, end]);
     if (end === b) break;
+    start = whole(start + step);
   }
   return out;
 }
@@ -145,7 +156,7 @@ function pack(list, size, overlap, tooLong) {
 // paragraphs first, then lines, sentences and words (from `level` on).
 function recursive(text, a, b, size, level = 0) {
   if (b - a <= size) return [[a, b]];
-  if (level >= LEVELS.length) return windows(a, b, size, size);
+  if (level >= LEVELS.length) return windows(text, a, b, size, size);
   const list = pieces(text, a, b, LEVELS[level]);
   if (list.length <= 1) return recursive(text, a, b, size, level + 1);
   return pack(list, size, 0, (x, y) => recursive(text, x, y, size, level + 1));
@@ -226,7 +237,7 @@ function chunks(content, section, plan) {
   const { size } = plan;
   const overlap = Math.round((size * plan.overlap) / 100);
   let spans;
-  if (plan.method === "fixed") spans = windows(0, text.length, size, size - overlap);
+  if (plan.method === "fixed") spans = windows(text, 0, text.length, size, size - overlap);
   else if (plan.method === "sentence")
     spans = pack(pieces(text, 0, text.length, "sentence"), size, overlap, (a, b) =>
       recursive(text, a, b, size, 3),
