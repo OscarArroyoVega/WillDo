@@ -8,7 +8,7 @@ WillDo turns approved project sources into cited answers and user-chosen outputs
 | --- | --- |
 | `frontend/` | The web app (React, Vite). Its commands and traps are in `frontend/CLAUDE.md`. |
 | `gateway/` | The API (Express, Supabase), with the business logic and the model calls. Its commands and traps are in `gateway/CLAUDE.md`. |
-| `docs/` | `specs/`: product, workspace and API, connections, design. `adr/`: decision records. `archive/`: the earlier Jobbook build, history only. |
+| `docs/` | `specs/`: product, workspace and API, connections, brand, design. `adr/`: decision records. `archive/`: the earlier Jobbook build, history only. |
 | `openspec/` | `specs/`: current behaviour in OpenSpec format. `changes/`: changes in progress. |
 | `.claude/` | Shared settings, subagents and skills for Claude Code. Start sessions from the repository root so they apply. |
 

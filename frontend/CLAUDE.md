@@ -27,7 +27,7 @@ There are no tests, no linter and no formatter.
 ## Conventions
 
 - Add or change an API call in `src/api/client.js` only. Paths and bodies must match `../docs/specs/workspace.md`.
-- The look follows `../docs/specs/design.md`. The mockup `../docs/specs/WillDo-M07-reference.html` decides sizes and colours.
+- The look follows `../docs/specs/design.md` and `../docs/specs/brand.md`. The mockup `../docs/specs/WillDo-M08-reference.html` decides sizes and colours. The code still renders the earlier M07 design until the restyle is built.
 - The app holds no model names and no connector credentials. It shows what the API lists.
 
 ## Known traps
